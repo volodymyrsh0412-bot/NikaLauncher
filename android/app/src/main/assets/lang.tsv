@@ -1,0 +1,221 @@
+# uk	ru	pl	de	en
+Скасувати	Отмена	Anuluj	Abbrechen	Cancel
+Як у телефоні	Как в телефоне	Jak w telefonie	Wie im Telefon	Same as phone
+Українська	Українська	Українська	Українська	Українська
+Русский	Русский	Русский	Русский	Русский
+, вибрано	, выбрано	, wybrano	, ausgewählt	, selected
+Головна	Главная	Główna	Start	Home
+Про програму	О программе	O aplikacji	Über die App	About
+Нічого не знайдено	Ничего не найдено	Nic nie znaleziono	Nichts gefunden	Nothing found
+, розгорнуто	, развёрнуто	, rozwinięte	, ausgeklappt	, expanded
+, згорнуто	, свёрнуто	, zwinięte	, eingeklappt	, collapsed
+Розгорнуто	Развёрнуто	Rozwinięto	Ausgeklappt	Expanded
+Згорнуто	Свёрнуто	Zwinięto	Eingeklappt	Collapsed
+так	да	tak	ja	yes
+ні	нет	nie	nein	no
+Фон	Фон	Tło	Hintergrund	Background
+Клавіші	Клавиши	Klawisze	Tasten	Keys
+Мова програми	Язык программы	Język aplikacji	App-Sprache	App language
+Автооновлення	Автообновление	Automatyczna aktualizacja	Automatische Aktualisierung	Auto update
+Перевірити оновлення зараз. Збірка 	Проверить обновления сейчас. Сборка 	Sprawdź aktualizacje teraz. Wersja 	Jetzt nach Updates suchen. Build 	Check for updates now. Build 
+Журнал роботи	Журнал работы	Dziennik pracy	Protokoll	Log
+увімкнено	включено	włączony	an	on
+вимкнено	выключено	wyłączony	aus	off
+Надіслати журнал розробнику	Отправить журнал разработчику	Wyślij dziennik deweloperowi	Protokoll an den Entwickler senden	Send log to developer
+Очистити журнал	Очистить журнал	Wyczyść dziennik	Protokoll leeren	Clear log
+Журнал очищено	Журнал очищен	Dziennik wyczyszczony	Protokoll geleert	Log cleared
+Оновлення і журнал	Обновления и журнал	Aktualizacje i dziennik	Updates und Protokoll	Updates and log
+Налаштування	Настройки	Ustawienia	Einstellungen	Settings
+Закрити	Закрыть	Zamknij	Schließen	Close
+збірка	сборка	wersja	Build	build
+Розробник: Володимир Шубинець	Разработчик: Владимир Шубинец	Twórca: Wołodymyr Szubyneć	Entwickler: Wolodymyr Schubynez	Developer: Volodymyr Shubynets
+Спонсор проєкту: Анатолій Соломаха	Спонсор проекта: Анатолий Соломаха	Sponsor projektu: Anatolij Sołomacha	Projektsponsor: Anatolij Solomacha	Project sponsor: Anatolii Solomakha
+Що сталося (можна не писати)	Что случилось (можно не писать)	Co się stało (opcjonalnie)	Was ist passiert (optional)	What happened (optional)
+Що сталося	Что случилось	Co się stało	Was ist passiert	What happened
+Надіслати	Отправить	Wyślij	Senden	Send
+Надсилаю журнал	Отправляю журнал	Wysyłam dziennik	Sende Protokoll	Sending log
+Журнал надіслано. Дякуємо!	Журнал отправлен. Спасибо!	Dziennik wysłany. Dziękujemy!	Protokoll gesendet. Danke!	Log sent. Thank you!
+Не вдалося надіслати: 	Не удалось отправить: 	Nie udało się wysłać: 	Senden fehlgeschlagen: 	Could not send: 
+Прибрати	Убрать	Usuń	Entfernen	Remove
+Без фону	Без фона	Bez tła	Ohne Hintergrund	No background
+Пшеничне поле	Пшеничное поле	Pole pszenicy	Weizenfeld	Wheat field
+Карпати	Карпаты	Karpaty	Karpaten	Carpathians
+Прапор з тризубом	Флаг с тризубом	Flaga z tryzubem	Flagge mit Dreizack	Flag with trident
+Оновлення не встановлено: його скасовано. Натисніть «Перевірити оновлення зараз» і у вікні Android виберіть «Оновити» або «Встановити».	Обновление не установлено: его отменили. Нажмите «Проверить обновления сейчас» и в окне Android выберите «Обновить» или «Установить».	Aktualizacja nie została zainstalowana: anulowano ją. Naciśnij «Sprawdź aktualizacje teraz» i w oknie Androida wybierz «Aktualizuj» lub «Zainstaluj».	Update nicht installiert: abgebrochen. Tippen Sie auf «Jetzt nach Updates suchen» und wählen Sie im Android-Fenster «Aktualisieren» oder «Installieren».	Update not installed: it was cancelled. Press «Check for updates now» and choose «Update» or «Install» in the Android window.
+Оновлення не вдалося: %1$s	Обновление не удалось: %1$s	Aktualizacja nie powiodła się: %1$s	Update fehlgeschlagen: %1$s	Update failed: %1$s
+У цій збірці немає адреси оновлень.	В этой сборке нет адреса обновлений.	Ta wersja nie ma adresu aktualizacji.	Dieser Build hat keine Update-Adresse.	This build has no update address.
+Оновлення вже перевіряється або встановлюється, зачекайте.	Обновление уже проверяется или устанавливается, подождите.	Aktualizacja jest już sprawdzana lub instalowana, poczekaj.	Update wird bereits geprüft oder installiert, bitte warten.	An update is already being checked or installed, please wait.
+Перевіряю оновлення…	Проверяю обновления…	Sprawdzam aktualizacje…	Suche nach Updates…	Checking for updates…
+Оновлень немає. У вас остання збірка %1$d.	Обновлений нет. У вас последняя сборка %1$d.	Brak aktualizacji. Masz najnowszą wersję %1$d.	Keine Updates. Sie haben den neuesten Build %1$d.	No updates. You have the latest build %1$d.
+Знайдено збірку %1$d. Завантажую…	Найдена сборка %1$d. Загружаю…	Znaleziono wersję %1$d. Pobieram…	Build %1$d gefunden. Lade herunter…	Found build %1$d. Downloading…
+Встановлюю збірку %1$d. Підтвердіть встановлення.	Устанавливаю сборку %1$d. Подтвердите установку.	Instaluję wersję %1$d. Potwierdź instalację.	Installiere Build %1$d. Bitte bestätigen.	Installing build %1$d. Please confirm the installation.
+Оновлення	Обновления	Aktualizacje	Updates	Updates
+Готове оновлення до збірки %1$d. Натисніть, щоб встановити.	Готово обновление до сборки %1$d. Нажмите, чтобы установить.	Aktualizacja do wersji %1$d jest gotowa. Naciśnij, aby zainstalować.	Update auf Build %1$d ist bereit. Tippen zum Installieren.	Update to build %1$d is ready. Tap to install.
+клавіша	клавиша	klawisz	Taste	key
+Дозвольте дзвінки і натисніть ще раз.	Разрешите звонки и нажмите ещё раз.	Zezwól na połączenia i naciśnij ponownie.	Erlauben Sie Anrufe und tippen Sie erneut.	Allow calls and press again.
+З якої SIM-картки дзвонити?	С какой SIM-карты звонить?	Z której karty SIM dzwonić?	Mit welcher SIM-Karte anrufen?	Which SIM card to call from?
+Не вдалося відкрити.	Не удалось открыть.	Nie udało się otworzyć.	Konnte nicht geöffnet werden.	Could not open.
+Ця програма не встановлена.	Эта программа не установлена.	Ta aplikacja nie jest zainstalowana.	Diese App ist nicht installiert.	This app is not installed.
+Дзвінок через месенджер недоступний для цього контакту, відкриваю чат.	Звонок через мессенджер недоступен для этого контакта, открываю чат.	Połączenie przez komunikator jest niedostępne dla tego kontaktu, otwieram czat.	Anruf über den Messenger ist für diesen Kontakt nicht verfügbar, öffne den Chat.	A messenger call is not available for this contact, opening the chat.
+Дзвінок	Звонок	Połączenie	Anruf	Call
+Telegram: чат	Telegram: чат	Telegram: czat	Telegram: Chat	Telegram: chat
+Telegram: дзвінок	Telegram: звонок	Telegram: połączenie	Telegram: Anruf	Telegram: call
+Viber: чат	Viber: чат	Viber: czat	Viber: Chat	Viber: chat
+Viber: дзвінок	Viber: звонок	Viber: połączenie	Viber: Anruf	Viber: call
+WhatsApp: чат	WhatsApp: чат	WhatsApp: czat	WhatsApp: Chat	WhatsApp: chat
+WhatsApp: дзвінок	WhatsApp: звонок	WhatsApp: połączenie	WhatsApp: Anruf	WhatsApp: call
+Пошук програми	Поиск программы	Szukaj aplikacji	App suchen	Search for an app
+Папка порожня	Папка пуста	Folder jest pusty	Ordner ist leer	The folder is empty
+Папка: 	Папка: 	Folder: 	Ordner: 	Folder: 
+Тут поки порожньо. Натисніть, щоб вибрати програми.	Здесь пока пусто. Нажмите, чтобы выбрать программы.	Na razie pusto. Naciśnij, aby wybrać aplikacje.	Hier ist noch nichts. Tippen, um Apps auszuwählen.	Nothing here yet. Tap to choose apps.
+Вище	Выше	Wyżej	Nach oben	Up
+Нижче	Ниже	Niżej	Nach unten	Down
+Відкрити	Открыть	Otwórz	Öffnen	Open
+Створити папку	Создать папку	Utwórz folder	Ordner erstellen	Create folder
+Назва папки	Название папки	Nazwa folderu	Ordnername	Folder name
+Папка	Папка	Folder	Ordner	Folder
+Створено папку 	Создана папка 	Utworzono folder 	Ordner erstellt: 	Folder created: 
+Додати в папку	Добавить в папку	Dodaj do folderu	Zum Ordner hinzufügen	Add to folder
+Винести з папки	Вынести из папки	Wyjmij z folderu	Aus dem Ordner nehmen	Take out of the folder
+Винесено на головний	Вынесено на главный	Przeniesiono na ekran główny	Auf den Startbildschirm verschoben	Moved to the home screen
+Перемістити вище	Переместить выше	Przenieś wyżej	Nach oben verschieben	Move up
+Перемістити нижче	Переместить ниже	Przenieś niżej	Nach unten verschieben	Move down
+Прибрати з папки	Убрать из папки	Usuń z folderu	Aus dem Ordner entfernen	Remove from the folder
+Прибрати з головного	Убрать с главного	Usuń z ekranu głównego	Vom Startbildschirm entfernen	Remove from the home screen
+Прибрано	Убрано	Usunięto	Entfernt	Removed
+Видалити програму з телефона	Удалить программу с телефона	Odinstaluj aplikację z telefonu	App vom Telefon deinstallieren	Uninstall the app from the phone
+Перейменувати	Переименовать	Zmień nazwę	Umbenennen	Rename
+Розібрати папку: програми на головний	Разобрать папку: программы на главный	Rozwiąż folder: aplikacje na ekran główny	Ordner auflösen: Apps auf den Startbildschirm	Ungroup the folder: apps to the home screen
+Папку розібрано	Папка разобрана	Folder rozwiązany	Ordner aufgelöst	Folder ungrouped
+Видалити папку разом з програмами з головного	Удалить папку вместе с программами с главного	Usuń folder razem z aplikacjami z ekranu głównego	Ordner samt Apps vom Startbildschirm entfernen	Remove the folder with its apps from the home screen
+Папку прибрано	Папка убрана	Folder usunięty	Ordner entfernt	Folder removed
+Нова папка…	Новая папка…	Nowy folder…	Neuer Ordner…	New folder…
+В яку папку?	В какую папку?	Do którego folderu?	In welchen Ordner?	Which folder?
+Додано в папку 	Добавлено в папку 	Dodano do folderu 	Zum Ordner hinzugefügt: 	Added to folder 
+Усі програми	Все программы	Wszystkie aplikacje	Alle Apps	All apps
+Додати на головний	Добавить на главный	Dodaj na ekran główny	Zum Startbildschirm hinzufügen	Add to the home screen
+Додано на головний	Добавлено на главный	Dodano na ekran główny	Zum Startbildschirm hinzugefügt	Added to the home screen
+Віджети	Виджеты	Widżety	Widgets	Widgets
+Швидкі контакти	Быстрые контакты	Szybkie kontakty	Schnellkontakte	Quick contacts
+Додати швидкий контакт	Добавить быстрый контакт	Dodaj szybki kontakt	Schnellkontakt hinzufügen	Add a quick contact
+Віджети Android	Виджеты Android	Widżety Androida	Android-Widgets	Android widgets
+Батарея: 	Батарея: 	Bateria: 	Akku: 	Battery: 
+, заряджається	, заряжается	, ładowanie	, wird geladen	, charging
+Пропущені дзвінки: натисніть, щоб дозволити	Пропущенные звонки: нажмите, чтобы разрешить	Nieodebrane połączenia: naciśnij, aby zezwolić	Verpasste Anrufe: tippen zum Erlauben	Missed calls: tap to allow
+Пропущені дзвінки: 	Пропущенные звонки: 	Nieodebrane połączenia: 	Verpasste Anrufe: 	Missed calls: 
+Непрочитані SMS: натисніть, щоб дозволити	Непрочитанные SMS: нажмите, чтобы разрешить	Nieprzeczytane SMS: naciśnij, aby zezwolić	Ungelesene SMS: tippen zum Erlauben	Unread SMS: tap to allow
+Непрочитані SMS: 	Непрочитанные SMS: 	Nieprzeczytane SMS: 	Ungelesene SMS: 	Unread SMS: 
+Ласкаво просимо до Ніка Лаунчера	Добро пожаловать в Ника Лаунчер	Witamy w Nika Launcher	Willkommen bei Nika Launcher	Welcome to Nika Launcher
+Виберіть програми для головного екрана. Потім їх можна змінити в налаштуваннях або з меню «Усі програми».	Выберите программы для главного экрана. Потом их можно изменить в настройках или из меню «Все программы».	Wybierz aplikacje na ekran główny. Później można je zmienić w ustawieniach lub w menu «Wszystkie aplikacje».	Wählen Sie Apps für den Startbildschirm. Später lassen sie sich in den Einstellungen oder unter «Alle Apps» ändern.	Choose apps for the home screen. You can change them later in settings or from «All apps».
+Вибрати програми	Выбрать программы	Wybierz aplikacje	Apps auswählen	Choose apps
+Пізніше	Позже	Później	Später	Later
+Які програми додати на головний екран?	Какие программы добавить на главный экран?	Które aplikacje dodać na ekran główny?	Welche Apps zum Startbildschirm hinzufügen?	Which apps to add to the home screen?
+Готово	Готово	Gotowe	Fertig	Done
+Головний екран: 	Главный экран: 	Ekran główny: 	Startbildschirm: 	Home screen: 
+Зробити Ніка Лаунчер головним екраном?	Сделать Ника Лаунчер главным экраном?	Ustawić Nika Launcher jako ekran główny?	Nika Launcher als Startbildschirm festlegen?	Make Nika Launcher the home screen?
+Тоді кнопка «Додому» відкриватиме Ніка Лаунчер.	Тогда кнопка «Домой» будет открывать Ника Лаунчер.	Wtedy przycisk «Ekran główny» będzie otwierał Nika Launcher.	Dann öffnet die Home-Taste Nika Launcher.	Then the Home button will open Nika Launcher.
+Так	Да	Tak	Ja	Yes
+Ні	Нет	Nie	Nein	No
+Вибрати програми для головного екрана	Выбрать программы для главного экрана	Wybierz aplikacje na ekran główny	Apps für den Startbildschirm auswählen	Choose apps for the home screen
+Вигляд	Вид	Widok	Ansicht	View
+сітка значків	сетка значков	siatka ikon	Symbolraster	icon grid
+список	список	lista	Liste	list
+Розмір шрифту	Размер шрифта	Rozmiar czcionki	Schriftgröße	Font size
+Зробити Ніка Лаунчер головним екраном	Сделать Ника Лаунчер главным экраном	Ustaw Nika Launcher jako ekran główny	Nika Launcher als Startbildschirm festlegen	Make Nika Launcher the home screen
+: вже так	: уже так	: już ustawione	: bereits so	: already set
+Головний екран	Главный экран	Ekran główny	Startbildschirm	Home screen
+Час і дата	Время и дата	Godzina i data	Uhrzeit und Datum	Time and date
+Батарея	Батарея	Bateria	Akku	Battery
+Пропущені дзвінки	Пропущенные звонки	Nieodebrane połączenia	Verpasste Anrufe	Missed calls
+Непрочитані SMS	Непрочитанные SMS	Nieprzeczytane SMS	Ungelesene SMS	Unread SMS
+Додати віджет Android	Добавить виджет Android	Dodaj widżet Androida	Android-Widget hinzufügen	Add an Android widget
+Прибрати віджет: 	Убрать виджет: 	Usuń widżet: 	Widget entfernen: 	Remove widget: 
+Швидкий набір утриманням цифр	Быстрый набор удержанием цифр	Szybkie wybieranie przytrzymaniem cyfr	Kurzwahl durch Halten der Ziffern	Quick dial by holding digits
+Утримання цифри 1–9 дзвонить швидкому контакту, якому призначено цю цифру.	Удержание цифры 1–9 звонит быстрому контакту, которому назначена эта цифра.	Przytrzymanie cyfry 1–9 dzwoni do szybkiego kontaktu z tą cyfrą.	Halten einer Ziffer 1–9 ruft den Schnellkontakt mit dieser Ziffer an.	Holding a digit 1–9 calls the quick contact with that digit.
+Мова	Язык	Język	Sprache	Language
+Ніка Лаунчер	Ника Лаунчер	Nika Launcher	Nika Launcher	Nika Launcher
+Безкоштовний головний екран для сенсорних і кнопкових телефонів, зручний з Нікою.	Бесплатный главный экран для сенсорных и кнопочных телефонов, удобный с Никой.	Darmowy ekran główny dla telefonów dotykowych i z klawiaturą, wygodny z Niką.	Kostenloser Startbildschirm für Touch- und Tastentelefone, bequem mit Nika.	A free home screen for touch and keypad phones, easy to use with Nika.
+Не вдалося відкрити контакти.	Не удалось открыть контакты.	Nie udało się otworzyć kontaktów.	Kontakte konnten nicht geöffnet werden.	Could not open contacts.
+У контакту немає номера.	У контакта нет номера.	Kontakt nie ma numeru.	Der Kontakt hat keine Nummer.	The contact has no number.
+Що робити з контактом 	Что делать с контактом 	Co zrobić z kontaktem 	Was mit dem Kontakt tun: 	What to do with the contact 
+Питати щоразу	Спрашивать каждый раз	Pytaj za każdym razem	Jedes Mal fragen	Ask every time
+Збережено: 	Сохранено: 	Zapisano: 	Gespeichert: 	Saved: 
+Виконати	Выполнить	Wykonaj	Ausführen	Run
+Що робити: 	Что делать: 	Akcja: 	Aktion: 	Action: 
+SIM-картка	SIM-карта	Karta SIM	SIM-Karte	SIM card
+Клавіша швидкого набору: 	Клавиша быстрого набора: 	Klawisz szybkiego wybierania: 	Kurzwahltaste: 	Quick dial key: 
+немає	нет	brak	keine	none
+Немає	Нет	Brak	Keine	None
+Клавіша швидкого набору	Клавиша быстрого набора	Klawisz szybkiego wybierania	Kurzwahltaste	Quick dial key
+Увімкніть «Швидкий набір утриманням цифр» у розділі «Клавіші».	Включите «Быстрый набор удержанием цифр» в разделе «Клавиши».	Włącz «Szybkie wybieranie przytrzymaniem cyfr» w sekcji «Klawisze».	Schalten Sie «Kurzwahl durch Halten der Ziffern» unter «Tasten» ein.	Turn on «Quick dial by holding digits» in «Keys».
+Ім'я	Имя	Imię	Name	Name
+На цьому телефоні не можна вибрати віджет.	На этом телефоне нельзя выбрать виджет.	Na tym telefonie nie można wybrać widżetu.	Auf diesem Telefon kann kein Widget gewählt werden.	Widgets cannot be chosen on this phone.
+Віджет додано на сторінку «Віджети»	Виджет добавлен на страницу «Виджеты»	Widżet dodano na stronę «Widżety»	Widget zur Seite «Widgets» hinzugefügt	The widget was added to the «Widgets» page
+Віджет прибрано	Виджет убран	Widżet usunięty	Widget entfernt	Widget removed
+На цю цифру немає швидкого контакту	На эту цифру нет быстрого контакта	Brak szybkiego kontaktu pod tą cyfrą	Für diese Ziffer gibt es keinen Schnellkontakt	There is no quick contact on this digit
+Звичайний	Обычный	Normalny	Normal	Normal
+Великий	Большой	Duży	Groß	Large
+Дуже великий	Очень большой	Bardzo duży	Sehr groß	Very large
+Дозвольте Ніка Лаунчеру встановлювати застосунки, потім ще раз перевірте оновлення.	Разрешите Ника Лаунчеру устанавливать приложения, затем снова проверьте обновления.	Zezwól Nika Launcher na instalowanie aplikacji, a potem ponownie sprawdź aktualizacje.	Erlauben Sie Nika Launcher, Apps zu installieren, und suchen Sie dann erneut nach Updates.	Allow Nika Launcher to install apps, then check for updates again.
+Блокувати екран?	Блокировать экран?	Blokować ekran?	Bildschirm sperren?	Lock the screen?
+Щоб повторне натискання «Додому» чи скидання виклику на головній блокувало екран, Лаунчеру потрібен дозвіл «Адміністратор пристрою». Дати його зараз? Вимкнути можна в налаштуваннях Лаунчера.	Чтобы повторное нажатие «Домой» или сброса вызова на главном блокировало экран, Лаунчеру нужно разрешение «Администратор устройства». Дать его сейчас? Выключить можно в настройках Лаунчера.	Aby ponowne naciśnięcie «Ekran główny» lub zakończenia połączenia na ekranie głównym blokowało ekran, Launcher potrzebuje uprawnienia «Administrator urządzenia». Nadać je teraz? Można je wyłączyć w ustawieniach Launchera.	Damit erneutes Drücken von Home oder Auflegen auf dem Startbildschirm den Bildschirm sperrt, braucht der Launcher die Berechtigung «Geräteadministrator». Jetzt erteilen? Abschaltbar in den Launcher-Einstellungen.	To lock the screen with a second press of Home or End call on the home screen, the Launcher needs the «Device administrator» permission. Give it now? You can turn it off in the Launcher settings.
+Ні, не блокувати	Нет, не блокировать	Nie, nie blokuj	Nein, nicht sperren	No, don't lock
+Лише щоб блокувати екран повторним натисканням «Додому» на головній.	Только чтобы блокировать экран повторным нажатием «Домой» на главном.	Tylko po to, by blokować ekran ponownym naciśnięciem «Ekran główny» na ekranie głównym.	Nur um den Bildschirm durch erneutes Drücken von Home auf dem Startbildschirm zu sperren.	Only to lock the screen with a second press of Home on the home screen.
+Блокувати екран повторним натисканням на головній	Блокировать экран повторным нажатием на главном	Blokuj ekran ponownym naciśnięciem na ekranie głównym	Bildschirm durch erneutes Drücken auf dem Startbildschirm sperren	Lock the screen with a second press on the home screen
+, на робочому столі	, на рабочем столе	, na pulpicie	, auf dem Startbildschirm	, on the home screen
+SIM 1	SIM 1	SIM 1	SIM 1	SIM 1
+SIM 2	SIM 2	SIM 2	SIM 2	SIM 2
+SIM-картка: 	SIM-карта: 	Karta SIM: 	SIM-Karte: 	SIM card: 
+SMS	SMS	SMS	SMS	SMS
+Ім'я: 	Имя: 	Imię: 	Name: 	Name: 
+Блокувати екран повторним «Додому» або скиданням виклику на робочому столі	Блокировать экран повторным «Домой» или сбросом вызова на рабочем столе	Blokuj ekran ponownym «Ekran główny» lub przyciskiem rozłączenia na pulpicie	Bildschirm sperren durch erneutes «Home» oder Auflegen auf dem Startbildschirm	Lock the screen with a second Home or end call press on the home screen
+Ввести ім'я і номер	Ввести имя и номер	Wpisz imię i numer	Name und Nummer eingeben	Enter name and number
+Виберіть програми для робочого столу. Усі програми відкриваються змахом угору (з Нікою — двома пальцями) або ярликом «Усі програми». Налаштування — ярлик «Налаштування Ніка Лаунчера».	Выберите программы для рабочего стола. Все программы открываются взмахом вверх (с Никой — двумя пальцами) или ярлыком «Все программы». Настройки — ярлык «Настройки Ника Лаунчера».	Wybierz aplikacje na pulpit. Wszystkie aplikacje otwiera przesunięcie w górę (z Niką — dwoma palcami) lub skrót «Wszystkie aplikacje». Ustawienia — skrót «Ustawienia Nika Launcher».	Wählen Sie Apps für den Startbildschirm. Alle Apps öffnen sich mit Wischen nach oben (mit Nika mit zwei Fingern) oder mit der Verknüpfung «Alle Apps». Einstellungen — Verknüpfung «Nika Launcher Einstellungen».	Choose apps for the home screen. All apps open with a swipe up (with Nika, two fingers) or with the «All apps» shortcut. Settings: the «Nika Launcher settings» shortcut.
+Вибрати з контактів телефона	Выбрать из контактов телефона	Wybierz z kontaktów telefonu	Aus den Kontakten wählen	Choose from phone contacts
+Вибрати програми для робочого столу	Выбрать программы для рабочего стола	Wybierz aplikacje na pulpit	Apps für den Startbildschirm wählen	Choose apps for the home screen
+Видалити контакт	Удалить контакт	Usuń kontakt	Kontakt löschen	Delete contact
+Видалити останній екран	Удалить последний экран	Usuń ostatni ekran	Letzten Bildschirm löschen	Delete the last screen
+Видалити папку разом з програмами з робочого столу	Удалить папку вместе с программами с рабочего стола	Usuń folder razem z aplikacjami z pulpitu	Ordner samt Apps vom Startbildschirm entfernen	Remove the folder with its apps from the home screen
+Видалити цей екран	Удалить этот экран	Usuń ten ekran	Diesen Bildschirm löschen	Delete this screen
+Виконати: 	Выполнить: 	Wykonaj: 	Ausführen: 	Do: 
+Винесено на	Вынесено на	Przeniesiono na	Verschoben auf	Placed on
+Винести контакт на робочий стіл? Натискання на нього одразу дзвонитиме.	Вынести контакт на рабочий стол? Нажатие на него сразу будет звонить.	Umieścić kontakt na pulpicie? Dotknięcie od razu zadzwoni.	Kontakt auf den Startbildschirm legen? Ein Tippen ruft sofort an.	Put the contact on the home screen? A tap will call right away.
+Винести на робочий стіл	Вынести на рабочий стол	Umieść na pulpicie	Auf den Startbildschirm legen	Put on the home screen
+Віджет додано. Його видно в налаштуваннях: «Віджети», «Показати віджети».	Виджет добавлен. Его видно в настройках: «Виджеты», «Показать виджеты».	Widżet dodany. Jest widoczny w ustawieniach: «Widżety», «Pokaż widżety».	Widget hinzugefügt. Er ist in den Einstellungen zu sehen: «Widgets», «Widgets zeigen».	Widget added. You can see it in settings: «Widgets», «Show widgets».
+Де показувати програми	Где показывать программы	Gdzie pokazywać aplikacje	Wo Apps zeigen	Where to show apps
+Додано	Добавлен	Dodano	Hinzugefügt	Added
+Додати екран	Добавить экран	Dodaj ekran	Bildschirm hinzufügen	Add screen
+Екран	Экран	Ekran	Bildschirm	Screen
+Екран видалено	Экран удалён	Ekran usunięty	Bildschirm gelöscht	Screen deleted
+Екран порожній. Натисніть, щоб вибрати програми.	Экран пуст. Нажмите, чтобы выбрать программы.	Ekran jest pusty. Dotknij, aby wybrać aplikacje.	Der Bildschirm ist leer. Tippen, um Apps zu wählen.	The screen is empty. Tap to choose apps.
+Екрани	Экраны	Ekrany	Bildschirme	Screens
+Екранів	Экранов	Ekranów	Bildschirme	Screens
+З якої SIM-картки дзвонити	С какой SIM-карты звонить	Z której karty SIM dzwonić	Von welcher SIM-Karte anrufen	Which SIM card to call from
+Завжди дзвонити з цієї SIM-картки	Всегда звонить с этой SIM-карты	Zawsze dzwoń z tej karty SIM	Immer von dieser SIM-Karte anrufen	Always call from this SIM card
+Контакт видалено	Контакт удалён	Kontakt usunięty	Kontakt gelöscht	Contact deleted
+На робочих столах	На рабочих столах	Na pulpitach	Auf den Startbildschirmen	On the home screens
+На який екран?	На какой экран?	Na który ekran?	Auf welchen Bildschirm?	Which screen?
+Налаштування Ніка Лаунчера	Настройки Ника Лаунчера	Ustawienia Nika Launcher	Nika Launcher Einstellungen	Nika Launcher settings
+Налаштувати контакт	Настроить контакт	Ustaw kontakt	Kontakt einstellen	Contact settings
+Новий екран	Новый экран	Nowy ekran	Neuer Bildschirm	New screen
+Номер не введено.	Номер не введён.	Nie wpisano numeru.	Keine Nummer eingegeben.	No number entered.
+Номер телефону	Номер телефона	Numer telefonu	Telefonnummer	Phone number
+Номер: 	Номер: 	Numer: 	Nummer: 	Number: 
+Перемістити екран лівіше	Переместить экран левее	Przesuń ekran w lewo	Bildschirm nach links verschieben	Move screen left
+Перемістити екран правіше	Переместить экран правее	Przesuń ekran w prawo	Bildschirm nach rechts verschieben	Move screen right
+Перенесено на	Перенесено на	Przeniesiono na	Verschoben auf	Moved to
+Перенести на інший екран	Перенести на другой экран	Przenieś na inny ekran	Auf einen anderen Bildschirm verschieben	Move to another screen
+Питати (з галочкою «завжди з цієї»)	Спрашивать (с галочкой «всегда с этой»)	Pytaj (z polem «zawsze z tej»)	Fragen (mit Häkchen «immer von dieser»)	Ask (with an «always this one» checkbox)
+Показати віджети	Показать виджеты	Pokaż widżety	Widgets zeigen	Show widgets
+Прибрано. Контакт лишився в налаштуваннях.	Убрано. Контакт остался в настройках.	Usunięto. Kontakt pozostał w ustawieniach.	Entfernt. Der Kontakt bleibt in den Einstellungen.	Removed. The contact stays in settings.
+Прибрати з робочого столу	Убрать с рабочего стола	Usuń z pulpitu	Vom Startbildschirm entfernen	Remove from home screen
+Робочий стіл	Рабочий стол	Pulpit	Startbildschirm	Home screen
+Розібрати папку: програми на цей екран	Разобрать папку: программы на этот экран	Rozłóż folder: aplikacje na ten ekran	Ordner auflösen: Apps auf diesen Bildschirm	Ungroup folder: apps to this screen
+У меню (змах угору)	В меню (взмах вверх)	W menu (przesunięcie w górę)	Im Menü (nach oben wischen)	In the menu (swipe up)
+Усі програми розкладено по екранах: 	Все программы разложены по экранам: 	Wszystkie aplikacje rozłożono na ekrany: 	Alle Apps auf Bildschirme verteilt: 	All apps placed on screens: 
+Це останній екран	Это последний экран	To ostatni ekran	Das ist der letzte Bildschirm	This is the last screen
+Це перший екран	Это первый экран	To pierwszy ekran	Das ist der erste Bildschirm	This is the first screen
+Це єдиний екран, його не можна видалити	Это единственный экран, его нельзя удалить	To jedyny ekran, nie można go usunąć	Das ist der einzige Bildschirm, er kann nicht gelöscht werden	This is the only screen, it cannot be deleted
+Які програми мають бути на робочому столі?	Какие программы должны быть на рабочем столе?	Które aplikacje mają być na pulpicie?	Welche Apps sollen auf dem Startbildschirm sein?	Which apps should be on the home screen?
+з	из	z	von	of
+ярлики перенесено на	ярлыки перенесены на	skróty przeniesiono na	Verknüpfungen verschoben auf	shortcuts moved to
