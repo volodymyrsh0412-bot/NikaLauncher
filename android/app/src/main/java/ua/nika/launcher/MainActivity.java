@@ -2063,18 +2063,97 @@ public class MainActivity extends Activity {
 
     // ---------- Клавіші ----------
 
+    /** Версія 16: червону трубку тримають довго — це не наше, віддаємо системі (вимкнення телефона). */
+    private boolean endLong = false;
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        // Версія 3: якщо кнопка скидання виклику доходить до лаунчера — блокування на робочому столі.
+        // Версія 16: червона трубка. Деякі кнопкові телефони віддають її програмі на екрані, і рідний лаунчер сам
+        // скидав дзвінок чи гасив екран. Раніше Ніка Лаунчер «з'їдав» кнопку, і дзвінок не скидався.
         if (e.getKeyCode() == KeyEvent.KEYCODE_ENDCALL) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                if (e.getRepeatCount() == 0) endLong = false;
+                if (e.getRepeatCount() > 0 || (e.getFlags() & KeyEvent.FLAG_LONG_PRESS) != 0) endLong = true;
+                if (endLong) return super.dispatchKeyEvent(e);
+                // Дзвінок скидаємо одразу при натисканні, як рідний телефон.
+                if (inCall()) {
+                    boolean ok = endCall();
+                    Journal.add(this, "червона трубка: дзвінок, скинуто=" + ok);
+                    if (ok) return true;
+                    return super.dispatchKeyEvent(e);
+                }
+                return true;
+            }
             if (e.getAction() == KeyEvent.ACTION_UP) {
-                Journal.add(this, "кнопка скидання виклику: робочий стіл=" + (mode == M_HOME && folder < 0));
-                if (mode == M_HOME && folder < 0 && Cfg.lockHome(this)) lockScreen();
+                if (endLong || (e.getFlags() & KeyEvent.FLAG_CANCELED) != 0) {
+                    Journal.add(this, "червона трубка: довге натискання, віддаю системі");
+                    endLong = false;
+                    return super.dispatchKeyEvent(e);
+                }
+                if (inCall()) return super.dispatchKeyEvent(e);
+                boolean home = mode == M_HOME && folder < 0;
+                Journal.add(this, "червона трубка: робочий стіл=" + home);
+                if (home) sleepScreen();
                 else setMode(M_HOME, true);
             }
             return true;
         }
         return super.dispatchKeyEvent(e);
+    }
+
+    /** Чи йде дзвінок або дзвонять (без дозволів — за режимом звуку; з дозволом — ще й через Telecom). */
+    private boolean inCall() {
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            int m = am == null ? 0 : am.getMode();
+            if (m == android.media.AudioManager.MODE_IN_CALL || m == android.media.AudioManager.MODE_RINGTONE
+                    || m == android.media.AudioManager.MODE_IN_COMMUNICATION) return true;
+        } catch (Exception ignored) { }
+        try {
+            if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+                android.telecom.TelecomManager tm = (android.telecom.TelecomManager) getSystemService(Context.TELECOM_SERVICE);
+                return tm != null && tm.isInCall();
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    /** Скинути дзвінок (Android 9+, дозвіл «Керування дзвінками» дає скрипт встановлення). */
+    @SuppressWarnings("deprecation")
+    private boolean endCall() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 28
+                    && checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED) {
+                android.telecom.TelecomManager tm = (android.telecom.TelecomManager) getSystemService(Context.TELECOM_SERVICE);
+                return tm != null && tm.endCall();
+            }
+        } catch (Exception e) {
+            Journal.add(this, "червона трубка: не скинуто: " + e);
+        }
+        return false;
+    }
+
+    /** Погасити екран, як рідний лаунчер. Питання про дозвіл — лише один раз, а не при кожному натисканні. */
+    private void sleepScreen() {
+        android.app.admin.DevicePolicyManager dpm =
+                (android.app.admin.DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+        if (dpm != null && dpm.isAdminActive(admin())) {
+            try {
+                dpm.lockNow();
+                Journal.add(this, "червона трубка: екран вимкнено");
+                return;
+            } catch (Exception e) {
+                Journal.add(this, "червона трубка: не вимкнено: " + e);
+            }
+        }
+        if (!Cfg.lockHome(this)) return;
+        android.content.SharedPreferences sp = getSharedPreferences("endcall", MODE_PRIVATE);
+        if (sp.getBoolean("asked", false)) {
+            Journal.add(this, "червона трубка: немає дозволу «Адміністратор пристрою»");
+            return;
+        }
+        sp.edit().putBoolean("asked", true).apply();
+        lockScreen();
     }
 
     // ---------- Мова ----------
