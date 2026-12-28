@@ -224,7 +224,6 @@ SMS	SMS	SMS	SMS	SMS
 Додати застосунок	Добавить приложение	Dodaj aplikację	App hinzufügen	Add app
 Перейменувати папку	Переименовать папку	Zmień nazwę folderu	Ordner umbenennen	Rename folder
 Усі програми вже в цій папці	Все приложения уже в этой папке	Wszystkie aplikacje są już w tym folderze	Alle Apps sind schon in diesem Ordner	All apps are already in this folder
-Стовпців у сітці	Столбцов в сетке	Kolumn w siatce	Spalten im Raster	Grid columns
 Додати на панель	Добавить на панель	Dodaj do panelu	Zur Leiste hinzufügen	Add to dock
 Замінити програму	Заменить приложение	Zamień aplikację	App ersetzen	Replace app
 На панелі: 	На панели: 	Na panelu: 	In der Leiste: 	In dock: 
@@ -470,3 +469,45 @@ SMS	SMS	SMS	SMS	SMS
 Не вдалося додати ярлик	Не удалось добавить ярлык	Nie udało się dodać skrótu	Verknüpfung konnte nicht hinzugefügt werden	Could not add the shortcut
 Не вдалося додати віджет	Не удалось добавить виджет	Nie udało się dodać widżetu	Widget konnte nicht hinzugefügt werden	Could not add the widget
 Ярлик	Ярлык	Skrót	Verknüpfung	Shortcut
+Вибрати ряди	Выбрать ряды	Wybierz rzędy	Zeilen wählen	Choose rows
+Віджет додано. Відкрийте робочий стіл, щоб побачити його.	Виджет добавлен. Откройте рабочий стол, чтобы увидеть его.	Widżet dodany. Otwórz pulpit, aby go zobaczyć.	Widget hinzugefügt. Öffnen Sie den Startbildschirm, um es zu sehen.	Widget added. Open the home screen to see it.
+Віджет додано: 	Виджет добавлен: 	Widżet dodany: 	Widget hinzugefügt: 	Widget added: 
+Віджет не додано	Виджет не добавлен	Widżet nie został dodany	Widget nicht hinzugefügt	The widget was not added
+Віджет не працює	Виджет не работает	Widżet nie działa	Widget funktioniert nicht	The widget is not working
+Віджет якої програми?	Виджет какой программы?	Widżet której aplikacji?	Widget von welcher App?	Widget of which app?
+Віджети робочого столу додайте знову: натисніть на місце віджета.	Виджеты рабочего стола добавьте снова: нажмите на место виджета.	Widżety pulpitu dodaj ponownie: dotknij miejsca widżetu.	Fügen Sie die Widgets des Startbildschirms erneut hinzu: Tippen Sie auf den Platz des Widgets.	Add the home screen widgets again: tap the widget's place.
+Відкрийте інший екран.	Откройте другой экран.	Otwórz inny ekran.	Öffnen Sie einen anderen Bildschirm.	Open another screen.
+Додати віджет сюди	Добавить виджет сюда	Dodaj widżet tutaj	Widget hier hinzufügen	Add a widget here
+Додати знову	Добавить снова	Dodaj ponownie	Erneut hinzufügen	Add again
+Змінити розмір	Изменить размер	Zmień rozmiar	Größe ändern	Resize
+Лишилося, як було	Осталось, как было	Zostało tak, jak było	Alles bleibt, wie es war	Left as it was
+На окремий екран віджетів	На отдельный экран виджетов	Na osobny ekran widżetów	Auf den separaten Widget-Bildschirm	On the separate widget screen
+На робочий стіл	На рабочий стол	Na pulpit	Auf den Startbildschirm	On the home screen
+На цьому екрані немає місця для віджета 	На этом экране нет места для виджета 	Na tym ekranie nie ma miejsca na widżet 	Auf diesem Bildschirm ist kein Platz für das Widget 	This screen has no room for the widget 
+На цьому телефоні немає програм з віджетами	На этом телефоне нет программ с виджетами	Na tym telefonie nie ma aplikacji z widżetami	Auf diesem Telefon gibt es keine Apps mit Widgets	No apps on this phone have widgets
+Назви під значками	Названия под значками	Nazwy pod ikonami	Namen unter den Symbolen	Names under icons
+Натисніть, щоб додати знову	Нажмите, чтобы добавить снова	Dotknij, aby dodać ponownie	Tippen, um es erneut hinzuzufügen	Tap to add it again
+Поставити на	Поставить на	Umieścić na	Platzieren auf	Put it on
+Поставити на новий екран?	Поставить на новый экран?	Umieścić na nowym ekranie?	Auf einen neuen Bildschirm setzen?	Put it on a new screen?
+Поставити сюди	Поставить сюда	Umieść tutaj	Hier platzieren	Put here
+Програма вимкнула цей ярлик	Программа отключила этот ярлык	Aplikacja wyłączyła ten skrót	Die App hat diese Verknüpfung deaktiviert	The app has turned off this shortcut
+Програми цього віджета немає на телефоні	Программы этого виджета нет на телефоне	Aplikacji tego widżetu nie ma na telefonie	Die App dieses Widgets ist nicht auf dem Telefon	The app of this widget is not on the phone
+Розмір значків	Размер значков	Rozmiar ikon	Symbolgröße	Icon size
+Розмір: стовпців на рядів	Размер: столбцов на рядов	Rozmiar: kolumny na rzędy	Größe: Spalten mal Zeilen	Size: columns by rows
+Рядів	Рядов	Rzędy	Zeilen	Rows
+Стовпців	Столбцов	Kolumny	Spalten	Columns
+Сітка працює у вигляді «сітка значків» або «звичайний».	Сетка работает в виде «сетка значков» или «обычный».	Siatka działa w widoku „siatka ikon” lub „zwykły”.	Das Raster funktioniert in der Ansicht „Symbolraster“ oder „Normal“.	The grid works in the icon grid look or the regular look.
+Сітка робочого столу	Сетка рабочего стола	Siatka pulpitu	Raster des Startbildschirms	Home screen grid
+Цей ярлик додайте з самої програми Tasker: відкрийте завдання, потім «Додати на головний екран».	Этот ярлык добавьте из самой программы Tasker: откройте задачу, затем «Добавить на главный экран».	Ten skrót dodaj z samej aplikacji Tasker: otwórz zadanie, a potem „Dodaj do ekranu głównego”.	Fügen Sie diese Verknüpfung in Tasker selbst hinzu: Öffnen Sie die Aufgabe, dann „Zum Startbildschirm hinzufügen“.	Add this shortcut from Tasker itself: open the task, then “Add to home screen”.
+Щоб поставити віджет на робочий стіл, спершу виберіть, скільки рядів у сітці.	Чтобы поставить виджет на рабочий стол, сначала выберите, сколько рядов в сетке.	Aby umieścić widżet na pulpicie, najpierw wybierz liczbę rzędów siatki.	Um ein Widget auf den Startbildschirm zu setzen, wählen Sie zuerst die Zahl der Rasterzeilen.	To put a widget on the home screen, first choose how many rows the grid has.
+автоматично	автоматически	automatycznie	automatisch	automatic
+більші	больше	większe	größer	larger
+дві стрічки	две строки	dwie linie	zwei Zeilen	two lines
+зараз	сейчас	teraz	jetzt	now
+менші	меньше	mniejsze	kleiner	smaller
+на	на	na	mal	by
+не показувати	не показывать	nie pokazuj	nicht anzeigen	do not show
+одна стрічка	одна строка	jedna linia	eine Zeile	one line
+рядів автоматично	рядов автоматически	liczba rzędów automatyczna	Zeilen automatisch	rows automatic
+як зараз, із прокруткою	как сейчас, с прокруткой	jak teraz, z przewijaniem	wie jetzt, mit Scrollen	as now, with scrolling
+Віджет 	Виджет 	Widżet 	Widget 	Widget 

@@ -31,7 +31,7 @@ final class Backup {
     /** Тимчасове і те, що стосується саме цього телефона, у копію не йде. */
     private static boolean skip(String k) {
         return k.startsWith("w_weather_") && !k.equals("w_weather_view") || k.equals("w_rates") || k.equals("w_rates_time") || k.startsWith("upd")
-                || k.equals("journal") || k.equals("incoming_shortcuts") || k.equals("lock_home") || k.equals(Badges.ON) || k.startsWith("last_");
+                || k.equals("journal") || k.equals("incoming_shortcuts") || k.equals("incoming_widgets") || k.equals("lock_home") || k.equals(Badges.ON) || k.startsWith("last_");
     }
 
     static void write(Context c, Uri to) throws Exception {
@@ -86,6 +86,8 @@ final class Backup {
         }
         JSONObject p = o.getJSONObject("prefs");
         SharedPreferences.Editor ed = Cfg.p(c).edit();
+        // У копії зі старішої збірки цих налаштувань немає: тоді сітка має бути такою, як була там.
+        ed.remove(Cfg.ROWS).remove(Cfg.ICONS).remove(Cfg.LINES);
         for (Iterator<String> i = p.keys(); i.hasNext(); ) {
             String k = i.next();
             if (skip(k)) continue;
@@ -100,8 +102,23 @@ final class Backup {
         }
         ed.putBoolean(Cfg.SETUP_DONE, true).commit();
         if (o.optJSONArray("contacts") != null) Store.saveContactsJson(c, o.getJSONArray("contacts"));
-        Store.savePages(c, Store.fromJson(pages.toString()));
+        List<List<Store.Entry>> now = Store.fromJson(pages.toString());
+        // Номер віджета діє лише на своєму телефоні: чужий або вже видалений треба додати знову, місце й розмір лишаються.
+        android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(c);
+        java.util.Set<Integer> had = Store.deskIds(Store.pages(c));
+        for (List<Store.Entry> l : now) for (Store.Entry e : Store.widgets(l)) {
+            android.appwidget.AppWidgetProviderInfo i = e.wid == 0 ? null : m.getAppWidgetInfo(e.wid);
+            if (i == null || !had.contains(e.wid) || !i.provider.flattenToString().equals(e.comp)) e.wid = 0;
+        }
+        had.removeAll(Store.deskIds(now));
+        for (int id : had) trash(c, id);
+        Store.savePages(c, now);
         Shorts.forget();
+    }
+
+    /** Прибраний віджет зітремо, коли «Повернути останню зміну» вже не зможе його повернути. */
+    static void trash(Context c, int id) {
+        Cfg.put(c, "last_trash", (Cfg.p(c).getString("last_trash", "") + " " + id).trim());
     }
 
     private static byte[] read(InputStream in, int max) throws IOException {

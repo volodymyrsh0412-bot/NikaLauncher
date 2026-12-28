@@ -33,9 +33,19 @@ final class Cfg {
 
     static boolean desk(Context c) { return "desk".equals(p(c).getString(APPS_WHERE, "menu")); }
     static boolean grid(Context c) { return "grid".equals(p(c).getString(VIEW, "list")); }
-    /** Версія 6: стовпців у сітці значків, від 3 до 7. */
+    /** Версія 6: стовпців у сітці значків, від 3 до 8. */
     static final String COLS = "grid_cols";
-    static int cols(Context c) { return Math.max(3, Math.min(7, p(c).getInt(COLS, 3))); }
+    static int cols(Context c) { return Math.max(Grid.MIN_COLS, Math.min(Grid.MAX_COLS, p(c).getInt(COLS, 3))); }
+    /** Збірка 25: рядів на робочому столі: 0 — як раніше, із прокруткою; -1 — автоматично; 4..12. */
+    static final String ROWS = "grid_rows";
+    static int rows(Context c) {
+        int n = p(c).getInt(ROWS, 0);
+        return n <= 0 ? Math.max(-1, n) : Math.max(Grid.MIN_ROWS, Math.min(Grid.MAX_ROWS, n));
+    }
+    /** Розмір значків: 0 автоматично, 1 менші, 2 звичайні, 3 більші. Стрічок назви під значком: 2, 1, 0. */
+    static final String ICONS = "icon_size", LINES = "icon_lines";
+    static int icons(Context c) { return Math.max(0, Math.min(3, p(c).getInt(ICONS, 0))); }
+    static int lines(Context c) { return Math.max(0, Math.min(2, p(c).getInt(LINES, 2))); }
     /** Версія 7: панель швидкого запуску внизу. */
     static final String DOCK_ON = "dock_on", DOCK = "dock", DOCK_VIS = "dock_vis";
     static boolean dockOn(Context c) { return p(c).getBoolean(DOCK_ON, false); }

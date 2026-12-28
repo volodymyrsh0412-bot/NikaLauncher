@@ -36,6 +36,12 @@ final class Store {
         Entry second;
         /** Старий спосіб (Android 7): спершу запитати людину. */
         boolean ask;
+        /** Збірка 25: значок, який дала сама програма (якщо icon інший — його вибрала людина), і коли програма змінила ярлик. */
+        String auto = "";
+        long ts;
+        /** Віджет Android: номер (0 — треба додати знову), клітинка, розмір; comp — чий він; at — місце в простому списку. */
+        boolean widget;
+        int wid, x = -1, y = -1, w = 1, h = 1, at = -1;
 
         static Entry gap() {
             Entry e = new Entry();
@@ -44,7 +50,7 @@ final class Store {
         }
 
         boolean isApp() {
-            return !gap && !folder && !shortcut && contact.isEmpty();
+            return !gap && !folder && !shortcut && !widget && contact.isEmpty();
         }
 
         /** Звичайна програма без власної назви, значка й другої дії. */
@@ -97,14 +103,20 @@ final class Store {
 
         JSONObject json() throws Exception {
             JSONObject o = new JSONObject();
-            o.put("t", gap ? "gap" : folder ? "folder" : shortcut ? "short" : isContact() ? "contact" : "app");
+            o.put("t", gap ? "gap" : widget ? "widget" : folder ? "folder" : shortcut ? "short" : isContact() ? "contact" : "app");
             if (gap) return o;
+            if (widget) {
+                o.put("n", name).put("c", comp).put("id", wid).put("x", x).put("y", y).put("w", w).put("h", h).put("at", at);
+                return o;
+            }
             if (!label.isEmpty()) o.put("l", label);
             if (!icon.isEmpty()) o.put("ic", icon);
             if (second != null) o.put("s2", second.json());
             if (ask) o.put("ask", true);
             if (shortcut) {
                 o.put("n", name).put("sp", sp).put("sid", sid).put("u", uri);
+                if (!auto.isEmpty()) o.put("ai", auto);
+                if (ts != 0) o.put("ts", ts);
                 return o;
             }
             if (isContact()) {
@@ -131,6 +143,17 @@ final class Store {
             e.label = o.optString("l", "");
             e.icon = o.optString("ic", "");
             e.ask = o.optBoolean("ask", false);
+            e.auto = o.optString("ai", "");
+            e.ts = o.optLong("ts", 0);
+            e.widget = "widget".equals(o.optString("t"));
+            if (e.widget) {
+                e.wid = o.optInt("id", 0);
+                e.x = o.optInt("x", -1);
+                e.y = o.optInt("y", -1);
+                e.w = Math.max(1, o.optInt("w", 1));
+                e.h = Math.max(1, o.optInt("h", 1));
+                e.at = o.optInt("at", -1);
+            }
             if (o.optJSONObject("s2") != null) e.second = of(o.optJSONObject("s2"));
             e.comp = o.optString("c", "");
             if ("contact".equals(o.optString("t"))) e.contact = o.optString("id", "");
@@ -142,6 +165,41 @@ final class Store {
             }
             return e;
         }
+    }
+
+    /** Збірка 25: екран. Сам список — ярлики, як і раніше; віджети окремо, бо стоять на своїх клітинках. */
+    static final class Page extends ArrayList<Entry> {
+        final List<Entry> widgets = new ArrayList<>();
+        /** Скільки клітинок було зайнято після останнього збереження. */
+        int was = 0;
+    }
+
+    /** Віджети екрана; у папки їх немає. */
+    static List<Entry> widgets(List<Entry> l) {
+        return l instanceof Page ? ((Page) l).widgets : new ArrayList<>();
+    }
+
+    static int was(List<Entry> l) {
+        return l instanceof Page ? ((Page) l).was : 0;
+    }
+
+    private static Page page(JSONArray p) {
+        Page l = new Page();
+        if (p != null) for (int j = 0; j < p.length(); j++) {
+            JSONObject o = p.optJSONObject(j);
+            if (o == null) continue;
+            Entry e = Entry.of(o);
+            (e.widget ? l.widgets : l).add(e);
+        }
+        l.was = Grid.used(l);
+        return l;
+    }
+
+    private static JSONArray json(List<Entry> l) throws Exception {
+        JSONArray p = new JSONArray();
+        for (Entry e : l) p.put(e.json());
+        for (Entry e : widgets(l)) p.put(e.json());
+        return p;
     }
 
     /** Швидкий контакт: що робити з ним і з якої SIM-картки дзвонити. */
@@ -223,19 +281,14 @@ final class Store {
         List<List<Entry>> out = new ArrayList<>();
         if (file(c, "pages").exists()) {
             JSONArray a = read(c, "pages");
-            for (int k = 0; k < a.length(); k++) {
-                JSONArray p = a.optJSONArray(k);
-                List<Entry> l = new ArrayList<>();
-                if (p != null) for (int j = 0; j < p.length(); j++) {
-                    JSONObject o = p.optJSONObject(j);
-                    if (o != null) l.add(Entry.of(o));
-                }
-                out.add(l);
-            }
+            for (int k = 0; k < a.length(); k++) out.add(page(a.optJSONArray(k)));
         } else {
-            out.add(home(c));
+            Page l = new Page();
+            l.addAll(home(c));
+            l.was = Grid.used(l);
+            out.add(l);
         }
-        if (out.isEmpty()) out.add(new ArrayList<>());
+        if (out.isEmpty()) out.add(new Page());
         return out;
     }
 
@@ -243,9 +296,8 @@ final class Store {
         JSONArray a = new JSONArray();
         try {
             for (List<Entry> l : pages) {
-                JSONArray p = new JSONArray();
-                for (Entry e : l) p.put(e.json());
-                a.put(p);
+                a.put(json(l));
+                if (l instanceof Page) ((Page) l).was = Grid.used(l);
             }
         } catch (Exception ignored) { }
         write(c, "pages", a);
@@ -399,11 +451,7 @@ final class Store {
     static String toJson(List<List<Entry>> pages) {
         JSONArray a = new JSONArray();
         try {
-            for (List<Entry> l : pages) {
-                JSONArray p = new JSONArray();
-                for (Entry e : l) p.put(e.json());
-                a.put(p);
-            }
+            for (List<Entry> l : pages) a.put(json(l));
         } catch (Exception ignored) { }
         return a.toString();
     }
@@ -412,14 +460,9 @@ final class Store {
         List<List<Entry>> out = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(s);
-            for (int k = 0; k < a.length(); k++) {
-                List<Entry> l = new ArrayList<>();
-                JSONArray p = a.optJSONArray(k);
-                if (p != null) for (int j = 0; j < p.length(); j++) if (p.optJSONObject(j) != null) l.add(Entry.of(p.optJSONObject(j)));
-                out.add(l);
-            }
+            for (int k = 0; k < a.length(); k++) out.add(page(a.optJSONArray(k)));
         } catch (Exception ignored) { }
-        if (out.isEmpty()) out.add(new ArrayList<>());
+        if (out.isEmpty()) out.add(new Page());
         return out;
     }
 
@@ -476,6 +519,13 @@ final class Store {
             for (Contact x : l) a.put(x.json());
         } catch (Exception ignored) { }
         write(c, "contacts", a);
+    }
+
+    /** Номери віджетів Android, які стоять на робочих столах. */
+    static java.util.Set<Integer> deskIds(List<List<Entry>> pages) {
+        java.util.Set<Integer> s = new java.util.TreeSet<>();
+        for (List<Entry> l : pages) for (Entry e : widgets(l)) if (e.wid != 0) s.add(e.wid);
+        return s;
     }
 
     static List<Integer> widgets(Context c) {

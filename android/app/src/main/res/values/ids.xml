@@ -2,4 +2,7 @@
 <resources>
     <item name="act_move" type="id" />
     <item name="act_second" type="id" />
+    <item name="act_resize" type="id" />
+    <item name="act_page" type="id" />
+    <item name="act_remove" type="id" />
 </resources>

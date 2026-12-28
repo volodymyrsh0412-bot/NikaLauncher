@@ -11,6 +11,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
@@ -79,7 +80,7 @@ public class MainActivity extends Activity {
     private static final int M_HOME = 0, M_ALL = 1, M_SET = 2, M_WIDGETS = 3;
     static final int HOST_ID = 1024;
     private static final int REQ_SHORTCUT = 51, REQ_ICON = 52, REQ_SAVE = 53, REQ_LOAD = 54;
-    private static final int REQ_PICK_CONTACT = 31, REQ_PICK_WIDGET = 32, REQ_CONF_WIDGET = 33;
+    private static final int REQ_PICK_CONTACT = 31, REQ_PICK_WIDGET = 32, REQ_CONF_WIDGET = 33, REQ_BIND_DESK = 34, REQ_CONF_DESK = 35;
     /** Скільки ярликів розкладати на один екран, коли всі програми на робочих столах. */
     private static final int PAGE_FILL = 24;
 
@@ -108,6 +109,9 @@ public class MainActivity extends Activity {
     private ArrayAdapter<Row> adapter;
 
     private AppWidgetHost host;
+    /** Збірка 25: робочий стіл з вибраними рядами або з віджетами. */
+    private Board.Scroll desk;
+    private Board board;
     private AppWidgetManager awm;
     private int pendingWidget = -1;
 
@@ -127,6 +131,8 @@ public class MainActivity extends Activity {
         Store.Entry entry;
         List<Store.Entry> list;
         int place;
+        /** Клітинка і розмір на новому столі; -1 — ще не розставлено. */
+        int cell = -1, w = 1, h = 1;
     }
 
     // ---------- Створення ----------
@@ -136,10 +142,12 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         L.init(this);
         awm = AppWidgetManager.getInstance(this);
-        host = new AppWidgetHost(this, HOST_ID);
+        host = new DeskHost(this, HOST_ID);
         buildUi();
         pages = Store.pages(this);
         last = state();
+        emptyTrash();
+        watchShortcuts();
         if (!Cfg.p(this).getString(IconPack.PREF, "").isEmpty()) loadPack();
         final java.util.Set<String> icons = Store.icons(pages);
         icons.addAll(Store.icons(java.util.Collections.singletonList(Cfg.dock(this))));
@@ -252,6 +260,7 @@ public class MainActivity extends Activity {
 
         middle = new FrameLayout(this);
         content.addView(middle, new LinearLayout.LayoutParams(-1, 0, 1));
+        middle.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> measured(r - l, b - t));
 
         // Версія 3: внизу кнопки екранів «Екран 1», «Екран 2»…
         pagesScroll = new HorizontalScrollView(this);
@@ -279,39 +288,8 @@ public class MainActivity extends Activity {
 
             @Override
             public View getView(int position, View convert, ViewGroup parent) {
-                Row r = getItem(position);
-                boolean grid = parent instanceof GridView;
                 TextView t = convert instanceof TextView ? (TextView) convert : new TextView(MainActivity.this);
-                t.setText(r == null ? "" : r.text);
-                t.setContentDescription(r == null ? null : r.desc);
-                boolean small = grid && Cfg.on(MainActivity.this, Cfg.COMPACT, false);
-                t.setImportantForAccessibility(r != null && r.gap ? View.IMPORTANT_FOR_ACCESSIBILITY_NO : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-                t.setAccessibilityDelegate(r != null && r.list != null && mv == null ? new RowActions(r) : null);
-                t.setMaxLines(small ? 2 : 100);
-                t.setEllipsize(small ? android.text.TextUtils.TruncateAt.END : null);
-                t.setShadowLayer(small ? 4 : 0, 0, 1, Color.BLACK);
-                t.setTextColor(r != null && r.group ? YELLOW : Color.WHITE);
-                t.setTextSize(r != null && r.group ? textSize() + 1 : small ? textSize() - 5 : textSize());
-                t.setTypeface(null, r != null && r.group ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-                // У «звичайному» вигляді ряди однаково високі: значок і два рядки назви.
-                t.setMinHeight(small && mode == M_HOME ? dp(80) + (int) (2.4f * t.getTextSize()) : dp(52));
-                t.setGravity(grid ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
-                t.setPadding(dp(r != null && r.child ? 28 : small ? 3 : 12), dp(8), dp(small ? 3 : 12), dp(8));
-                Drawable icon = null;
-                if (r != null && r.entry != null) icon = iconOf(r.entry);
-                else if (r != null && !r.comp.isEmpty()) icon = Apps.icon(MainActivity.this, r.comp);
-                else if (r != null && r.folder) icon = getDrawable(R.drawable.ic_folder);
-                else if (r != null && r.contact) icon = getDrawable(R.drawable.ic_contact);
-                if (icon != null) {
-                    int s = grid ? dp(small ? 52 : 48) : dp(36);
-                    icon = icon.getConstantState() != null ? icon.getConstantState().newDrawable().mutate() : icon;
-                    icon.setBounds(0, 0, s, s);
-                    if (grid) t.setCompoundDrawables(null, icon, null, null);
-                    else t.setCompoundDrawables(icon, null, null, null);
-                    t.setCompoundDrawablePadding(dp(small ? 4 : 10));
-                } else {
-                    t.setCompoundDrawables(null, null, null, null);
-                }
+                bind(t, getItem(position), parent instanceof GridView, null, parent.getWidth());
                 return t;
             }
         };
@@ -347,8 +325,7 @@ public class MainActivity extends Activity {
                 if (mode != M_HOME || folder >= 0 || e1 == null || e2 == null) return false;
                 float dx = e2.getX() - e1.getX(), dy = e2.getY() - e1.getY();
                 if (-dy > dp(100) && Math.abs(vy) > Math.abs(vx) * 1.5f) {
-                    AbsListView v = Cfg.grid(MainActivity.this) ? gridView : listView;
-                    if (!v.canScrollVertically(1) && mv == null) {
+                    if (!scrolled().canScrollVertically(1) && mv == null) {
                         String a = Extra.gesture(MainActivity.this, Extra.G_UP);
                         Journal.add(MainActivity.this, "змах угору: " + a);
                         act(a);
@@ -356,7 +333,7 @@ public class MainActivity extends Activity {
                     }
                 } else if (dy > dp(100) && Math.abs(vy) > Math.abs(vx) * 1.5f) {
                     String a = Extra.gesture(MainActivity.this, Extra.G_DOWN);
-                    if (!view().canScrollVertically(-1) && mv == null && !"none".equals(a)) {
+                    if (!scrolled().canScrollVertically(-1) && mv == null && !"none".equals(a)) {
                         act(a);
                         return true;
                     }
@@ -377,7 +354,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onLongPress(MotionEvent e) {
-                if (emptyAt(e)) pageMenu(page);
+                if (emptyAt(e)) pageMenu(page, desk.getVisibility() == View.VISIBLE ? board.cell(e.getX(), e.getY() + desk.getScrollY()) : -1);
             }
         });
         View.OnTouchListener touch = (v, e) -> {
@@ -387,6 +364,12 @@ public class MainActivity extends Activity {
         listView.setOnTouchListener(touch);
         gridView.setOnTouchListener(touch);
 
+        desk = new Board.Scroll(this);
+        board = desk.board;
+        desk.gestures = gd;
+        desk.size = this::deskSize;
+        desk.setVisibility(View.GONE);
+
         widgetScroll = new ScrollView(this);
         widgetBox = new LinearLayout(this);
         widgetBox.setOrientation(LinearLayout.VERTICAL);
@@ -394,9 +377,57 @@ public class MainActivity extends Activity {
 
         middle.addView(listView, new FrameLayout.LayoutParams(-1, -1));
         middle.addView(gridView, new FrameLayout.LayoutParams(-1, -1));
+        middle.addView(desk, new FrameLayout.LayoutParams(-1, -1));
         middle.addView(widgetScroll, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         Announce.view = listView;
+    }
+
+    /** Рядок списку або клітинка: look — вигляд клітинки нового столу, null — як раніше. */
+    private void bind(TextView t, Row r, boolean grid, Grid.Look look, int width) {
+        int lines = grid ? Cfg.lines(this) : 2;
+        boolean small = grid && Cfg.on(this, Cfg.COMPACT, false) || look != null;
+        if (look != null) lines = look.lines;
+        Drawable icon = null;
+        if (r != null && r.entry != null) icon = iconOf(r.entry);
+        else if (r != null && !r.comp.isEmpty()) icon = Apps.icon(this, r.comp);
+        else if (r != null && r.folder) icon = getDrawable(R.drawable.ic_folder);
+        else if (r != null && r.contact) icon = getDrawable(R.drawable.ic_contact);
+        // Назву, якої не видно, екранний читач однаково читає.
+        boolean bare = grid && lines == 0 && icon != null;
+        t.setText(r == null || bare ? "" : r.text);
+        t.setContentDescription(r == null ? null : bare && r.desc == null ? r.text : r.desc);
+        t.setImportantForAccessibility(r != null && r.gap ? View.IMPORTANT_FOR_ACCESSIBILITY_NO : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        t.setAccessibilityDelegate(r != null && r.list != null && mv == null ? new RowActions(r) : null);
+        t.setMaxLines(look != null && icon == null ? 3 : grid && icon != null && lines == 1 ? 1 : small ? 2 : 100);
+        t.setEllipsize(small || grid && lines == 1 ? android.text.TextUtils.TruncateAt.END : null);
+        t.setShadowLayer(small ? 4 : 0, 0, 1, Color.BLACK);
+        t.setTextColor(r != null && r.group ? YELLOW : Color.WHITE);
+        if (look != null) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, look.text);
+        else t.setTextSize(r != null && r.group ? textSize() + 1 : small ? textSize() - 5 : textSize());
+        t.setTypeface(null, r != null && r.group ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        int s = look != null ? look.icon : grid ? iconSize(small, width) : dp(36);
+        // У «звичайному» вигляді ряди однаково високі: значок і рядки назви.
+        t.setMinHeight(look != null ? 0 : small && mode == M_HOME ? s + dp(80) - dp(52) + (int) (1.2f * lines * t.getTextSize()) : dp(52));
+        t.setGravity(grid ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
+        if (look != null) t.setPadding(dp(2), dp(2), dp(2), dp(2));
+        else t.setPadding(dp(r != null && r.child ? 28 : small ? 3 : 12), dp(8), dp(small ? 3 : 12), dp(8));
+        if (icon != null) {
+            icon = icon.getConstantState() != null ? icon.getConstantState().newDrawable().mutate() : icon;
+            icon.setBounds(0, 0, s, s);
+            if (grid) t.setCompoundDrawables(null, icon, null, null);
+            else t.setCompoundDrawables(icon, null, null, null);
+            t.setCompoundDrawablePadding(look != null ? dp(lines == 0 ? 0 : 2) : dp(small ? 4 : 10));
+        } else {
+            t.setCompoundDrawables(null, null, null, null);
+        }
+    }
+
+    private static final int[] ICON_DP = {0, 36, 48, 60};
+
+    private int iconSize(boolean small, int width) {
+        int k = Cfg.icons(this), s = dp(k == 0 ? small ? 52 : 48 : ICON_DP[k]);
+        return k == 0 || width <= 0 ? s : Math.min(s, Math.max(dp(24), width / Math.max(1, gridView.getNumColumns()) - dp(6)));
     }
 
     private StateListDrawable selector() {
@@ -789,6 +820,8 @@ public class MainActivity extends Activity {
 
     private HorizontalScrollView dockScroll;
     private LinearLayout dockRow;
+    /** Ярлики, які зараз на панелі: ті самі об'єкти, що в кнопках. */
+    private List<Store.Entry> dockNow;
     static final int DOCK_MAX = 10;
 
     private void buildDock() {
@@ -798,7 +831,8 @@ public class MainActivity extends Activity {
         dockRow.removeAllViews();
         List<Store.Entry> dock = Cfg.dock(this);
         int w = getResources().getDisplayMetrics().widthPixels / Cfg.dockVisible(this);
-        boolean target = mv != null && !mv.e.folder;
+        dockNow = dock;
+        boolean target = mv != null && !mv.e.folder && !mv.e.widget;
         for (int k = 0; k < dock.size(); k++) {
             final Store.Entry e = dock.get(k);
             final int idx = k;
@@ -921,10 +955,12 @@ public class MainActivity extends Activity {
     private void showList(String title, boolean allowGrid) {
         heading.setText(title);
         boolean grid = allowGrid && Cfg.grid(this);
-        if (grid) gridView.setNumColumns(Cfg.cols(this));
+        if (grid) gridView.setNumColumns(cols());
         listView.setVisibility(grid ? View.GONE : View.VISIBLE);
         gridView.setVisibility(grid ? View.VISIBLE : View.GONE);
         widgetScroll.setVisibility(View.GONE);
+        desk.setVisibility(View.GONE);
+        board.removeAllViews();
         adapter.notifyDataSetChanged();
     }
 
@@ -941,7 +977,7 @@ public class MainActivity extends Activity {
     /** Назва; порожньо — програми на телефоні ще (або вже) немає. */
     private String label(Store.Entry e) {
         if (e.gap) return "";
-        if (e.folder) return e.name;
+        if (e.folder || e.widget) return e.name;
         if (e.isContact()) {
             Store.Contact c = Store.contact(this, e.contact);
             return c == null ? "" : e.label.isEmpty() ? c.name : e.label;
@@ -981,7 +1017,9 @@ public class MainActivity extends Activity {
             Store.Contact c = Store.contact(this, e.contact);
             if (c != null) Dial.run(this, c, this::say);
         } else if (e.shortcut) {
-            if (!Shorts.launch(this, e)) say(L.t("Ярлик не відкрився. Можливо, програму видалено або Ніка Лаунчер не головний екран."));
+            String why = Shorts.off(this, e);
+            if (why != null) say(why);
+            else if (!Shorts.launch(this, e)) say(L.t("Ярлик не відкрився. Можливо, програму видалено або Ніка Лаунчер не головний екран."));
         } else {
             Apps.launch(this, e.comp);
         }
@@ -1012,7 +1050,7 @@ public class MainActivity extends Activity {
     private static int real(List<Store.Entry> l) {
         int n = 0;
         for (Store.Entry e : l) if (!e.gap) n++;
-        return n;
+        return n + Store.widgets(l).size();
     }
 
     // ---------- «Повернути»: останні десять змін розкладки ----------
@@ -1022,7 +1060,7 @@ public class MainActivity extends Activity {
     private static long pushedAt = 0;
 
     private String[] state() {
-        return new String[]{Store.toJson(pages), Cfg.p(this).getString(Cfg.DOCK, "")};
+        return new String[]{Store.toJson(pages), Cfg.p(this).getString(Cfg.DOCK, ""), String.valueOf(Cfg.cols(this)), String.valueOf(Cfg.rows(this))};
     }
 
     /** Запам'ятати, як було до цієї зміни. */
@@ -1046,8 +1084,11 @@ public class MainActivity extends Activity {
         String[] s = undo.pop();
         pages = Store.fromJson(s[0]);
         Cfg.put(this, Cfg.DOCK, s[1]);
+        Cfg.put(this, Cfg.COLS, Integer.parseInt(s[2]));
+        Cfg.put(this, Cfg.ROWS, Integer.parseInt(s[3]));
         Store.savePages(this, pages);
         last = state();
+        syncShorts(null);
         folder = -1;
         if (page >= pages.size()) page = pages.size() - 1;
         refresh();
@@ -1079,7 +1120,7 @@ public class MainActivity extends Activity {
             pagesRow.addView(b, lp);
         }
         if (mv != null) pagesRow.addView(button(L.t("Новий екран"), v -> {
-            pages.add(new ArrayList<>());
+            pages.add(new Store.Page());
             page = pages.size() - 1;
             refresh();
             say(pageName(page));
@@ -1099,7 +1140,7 @@ public class MainActivity extends Activity {
     }
 
     private void addPage() {
-        pages.add(new ArrayList<>());
+        pages.add(new Store.Page());
         savePages();
         goPage(pages.size() - 1, false);
         say(L.t("Додано") + " " + pageName(pages.size() - 1));
@@ -1110,18 +1151,34 @@ public class MainActivity extends Activity {
             say(L.t("Це єдиний екран, його не можна видалити"));
             return;
         }
-        Widgets.pageRemoved(this, k, pages.size());
+        int before = pages.size();
         List<Store.Entry> gone = pages.remove(k);
         int to = Math.max(0, k - 1);
         for (Store.Entry e : gone) if (!e.gap) put(pages.get(to), e);
-        savePages();
-        page = to;
-        refresh();
-        say(L.t("Екран видалено") + (real(gone) == 0 ? "" : ", " + L.t("ярлики перенесено на") + " " + pageName(to)));
+        for (Store.Entry e : Store.widgets(gone)) {
+            // Своє місце на іншому екрані віджет знайде сам.
+            List<Integer> s = Grid.spots(pages.get(to), null, e.w, e.h, cols(), limit(to), free());
+            if (!s.isEmpty()) Grid.put(pages.get(to), e, s.get(0), e.w, e.h, cols(), limit(to), free());
+            else {
+                e.x = -1;
+                Store.widgets(pages.get(to)).add(e);
+            }
+        }
+        commit(() -> {
+            Widgets.pageRemoved(this, k, before);
+            page = to;
+            refresh();
+            say(L.t("Екран видалено") + (real(gone) == 0 ? "" : ", " + L.t("ярлики перенесено на") + " " + pageName(to)));
+        });
     }
 
     /** Меню кнопки екрана (і довгого дотику до порожнього місця). */
     private void pageMenu(int k) {
+        pageMenu(k, -1);
+    }
+
+    /** cell — клітинка, на якій довго тримали палець, або -1. */
+    private void pageMenu(int k, int cell) {
         List<String> names = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
         names.add(L.t("Відкрити"));
@@ -1135,6 +1192,11 @@ public class MainActivity extends Activity {
             acts.add(() -> {
                 if (page != k) goPage(k, false);
                 addMenu();
+            });
+            names.add(L.t("Додати віджет сюди"));
+            acts.add(() -> {
+                if (page != k || mode != M_HOME || folder >= 0) goPage(k, false);
+                addWidget(cell);
             });
             names.add(L.t("Додати екран"));
             acts.add(this::addPage);
@@ -1183,10 +1245,11 @@ public class MainActivity extends Activity {
         acts.add(() -> askText(L.t("Назва папки"), "", n -> {
             Store.Entry f = Store.Entry.folder(n.isEmpty() ? L.t("Папка") : n);
             put(cur(), f);
-            savePages();
-            refresh();
-            focusEntry(f);
-            say(L.t("Створено папку ") + f.name);
+            commit(() -> {
+                refresh();
+                show(f);
+                say(L.t("Створено папку ") + f.name);
+            });
         }));
         menu(L.t("Додати на цей екран"), names, acts);
     }
@@ -1195,10 +1258,11 @@ public class MainActivity extends Activity {
         if (mode != M_HOME) mode = M_HOME;
         folder = -1;
         put(cur(), e);
-        savePages();
-        refresh();
-        focusEntry(e);
-        say(L.t("Ярлик додано: ") + label(e) + ". " + where(e));
+        commit(() -> {
+            refresh();
+            show(e);
+            say(L.t("Ярлик додано: ") + label(e) + ". " + where(e));
+        });
     }
 
     private void swapPages(int a, int b) {
@@ -1225,7 +1289,7 @@ public class MainActivity extends Activity {
                 .setTitle(title)
                 .setItems(names, (d, w) -> {
                     if (w == pages.size()) {
-                        pages.add(new ArrayList<>());
+                        pages.add(new Store.Page());
                         savePages();
                     }
                     p.pick(w);
@@ -1236,15 +1300,23 @@ public class MainActivity extends Activity {
 
     /** Версія 3: «Усі програми на робочих столах» — програми, яких ще немає на жодному екрані, додаються самі. */
     private void syncDesk() {
-        boolean was = false;
+        boolean was = false, rowed = Cfg.grid(this) && Cfg.rows(this) != 0;
+        List<String> news = new ArrayList<>();
         for (List<Store.Entry> l : pages) if (Store.clean(this, l, free())) was = true;
         if (Cfg.desk(this)) {
             java.util.Set<String> hid = Extra.hidden(this);
             for (Apps.App a : Apps.all(this)) {
                 if (hid.contains(a.component) || Store.onAnyPage(pages, a.component)) continue;
                 List<Store.Entry> end = pages.get(pages.size() - 1);
-                if (end.size() >= PAGE_FILL) {
-                    end = new ArrayList<>();
+                if (rowed) {
+                    // Збірка 25: на перший екран, де є місце.
+                    int to = 0;
+                    while (to < pages.size() && !Grid.hasRoom(pages.get(to), cols(), limit(to), free())) to++;
+                    if (to == pages.size()) pages.add(new Store.Page());
+                    end = pages.get(to);
+                    news.add(a.label + ": " + pageName(to));
+                } else if (end.size() >= PAGE_FILL) {
+                    end = new Store.Page();
                     pages.add(end);
                 }
                 put(end, Store.Entry.app(a.component));
@@ -1256,6 +1328,7 @@ public class MainActivity extends Activity {
             Store.savePages(this, pages);
             last = state();
         }
+        if (!news.isEmpty() && news.size() <= 3) say(android.text.TextUtils.join(", ", news));
     }
 
     // ---------- Робочий стіл ----------
@@ -1325,6 +1398,10 @@ public class MainActivity extends Activity {
             return;
         }
         folder = -1;
+        if (onBoard()) {
+            showBoard(home);
+            return;
+        }
         boolean fr = free();
         for (Store.Entry e : home) {
             if (label(e).isEmpty()) {
@@ -1343,6 +1420,941 @@ public class MainActivity extends Activity {
         }
         buildPageButtons();
         showList(pageName(page) + " " + L.t("з") + " " + pages.size(), true);
+    }
+
+    // ---------- Збірка 25: сітка з вибраною кількістю рядів ----------
+
+    private static final String[] ICON_NAMES = {"автоматично", "менші", "звичайні", "більші"};
+    private static final String[] LINE_NAMES = {"дві стрічки", "одна стрічка", "не показувати"};
+
+    /** Чи малює цей екран нова розкладка. Без вибраних рядів і без віджетів усе працює, як раніше. */
+    private boolean onBoard() {
+        return mode == M_HOME && folder < 0 && (mv != null && mv.e.widget || Cfg.grid(this) && Cfg.rows(this) != 0 || !Store.widgets(cur()).isEmpty());
+    }
+
+    private View scrolled() {
+        return desk.getVisibility() == View.VISIBLE ? desk : view();
+    }
+
+    private float density() {
+        return getResources().getDisplayMetrics().density;
+    }
+
+    /** Справжнє вільне місце на кожному екрані, коли телефон тримають прямо. */
+    private final java.util.Map<Integer, Integer> heights = new java.util.HashMap<>();
+
+    private boolean upright() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        return m.heightPixels >= m.widthPixels;
+    }
+
+    private void measured(int w, int h) {
+        if (w <= 0 || h <= 0 || mode != M_HOME || folder >= 0 || !upright()) return;
+        Integer was = heights.put(page, h);
+        if (was != null && was == h && w == Cfg.p(this).getInt("last_grid_w", 0)) return;
+        Cfg.p(this).edit().putInt("last_grid_w", w).putInt("last_grid_h", java.util.Collections.min(heights.values())).apply();
+    }
+
+    private float gridWidth() {
+        int w = Cfg.p(this).getInt("last_grid_w", 0);
+        return (w > 0 ? w : getResources().getDisplayMetrics().widthPixels) / density();
+    }
+
+    /** Висота для екрана k; якщо його ще не відкривали — найменша з відомих. */
+    private float gridHeight(int k) {
+        Integer h = heights.get(k);
+        int x = h != null ? h : Cfg.p(this).getInt("last_grid_h", 0);
+        return (x > 0 ? x : getResources().getDisplayMetrics().heightPixels * 0.65f) / density();
+    }
+
+    /** Стовпців. З вибраними рядами клітинка ніколи не вужча за 48 dp, навіть коли в Android збільшили все на екрані. */
+    private int cols() {
+        int c = Cfg.cols(this);
+        return Cfg.grid(this) && Cfg.rows(this) != 0 ? Math.min(c, Grid.maxCols(gridWidth())) : c;
+    }
+
+    private float fontPx() {
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, textSize() - 5, getResources().getDisplayMetrics());
+    }
+
+    /** Зручна висота ряду для «автоматично»: значок 40 dp і стрічки назви. */
+    private float comfy() {
+        return 40 + 14 + Cfg.lines(this) * fontPx() * 1.25f / density();
+    }
+
+    /** Скільки рядів щонайбільше на екрані k; 0 — без межі. */
+    private int limit(int k) {
+        return Cfg.grid(this) ? limit(k, Cfg.rows(this)) : 0;
+    }
+
+    private int limit(int k, int rows) {
+        return rows >= 0 ? rows : Grid.autoMost(gridHeight(k), comfy());
+    }
+
+    private int[] limits(int rows) {
+        int[] r = new int[pages.size()];
+        for (int k = 0; k < r.length; k++) r[k] = limit(k, rows);
+        return r;
+    }
+
+    private Grid.Layout layout(List<Store.Entry> l) {
+        int k = 0;
+        while (k < pages.size() && pages.get(k) != l) k++;
+        return new Grid.Layout(l, cols(), limit(k));
+    }
+
+    private int pageOf(Store.Entry e, int def) {
+        for (int k = 0; k < pages.size(); k++) if (pages.get(k).contains(e) || Store.widgets(pages.get(k)).contains(e)) return k;
+        return def;
+    }
+
+    /** Відкрити екран, де тепер ярлик, і стати на нього. */
+    private void show(Store.Entry e) {
+        int k = pageOf(e, page);
+        if (k != page && mode == M_HOME) {
+            page = k;
+            refresh();
+        }
+        focusEntry(e);
+    }
+
+    /**
+     * Зберегти після того, як на стіл щось додали. Якщо на екрані вже немає місця — спитати й перенести останні ярлики далі;
+     * «Ні» повертає все, як було до цього.
+     */
+    private void commit(Runnable after) {
+        int rows = Cfg.grid(this) ? Cfg.rows(this) : 0;
+        Grid.Fit f = Grid.fit(pages, cols(), limits(rows), limit(pages.size(), rows), free(), false);
+        if (f.moved == 0) {
+            savePages();
+            after.run();
+            return;
+        }
+        List<List<Store.Entry>> next = pages;
+        pages = Store.fromJson(last[0]);
+        if (page >= pages.size()) page = pages.size() - 1;
+        askRoom(f, () -> {
+            pages = next;
+            savePages();
+            after.run();
+        });
+    }
+
+    private void askRoom(Grid.Fit f, Runnable yes) {
+        new AlertDialog.Builder(this).setMessage(L.noRoom(f.moved, f.to))
+                .setPositiveButton(L.t("Так"), (d, w) -> yes.run())
+                .setNegativeButton(L.t("Ні"), (d, w) -> stay())
+                .setOnCancelListener(d -> stay())
+                .show();
+    }
+
+    private void stay() {
+        folder = -1;
+        refresh();
+        say(L.t("Лишилося, як було"));
+    }
+
+    private String rowsName(int r) {
+        return r == 0 ? L.t("як зараз, із прокруткою") : r < 0 ? L.t("рядів автоматично") : L.rows(r);
+    }
+
+    private void gridMenu() {
+        if (!Cfg.grid(this)) {
+            say(L.t("Сітка працює у вигляді «сітка значків» або «звичайний»."));
+            return;
+        }
+        List<String> n = new ArrayList<>();
+        List<Runnable> a = new ArrayList<>();
+        n.add(L.t("Стовпців") + ": " + Cfg.cols(this));
+        a.add(this::pickCols);
+        n.add(L.t("Рядів") + ": " + (Cfg.rows(this) > 0 ? String.valueOf(Cfg.rows(this)) : Cfg.rows(this) == 0 ? rowsName(0) : L.t("автоматично")));
+        a.add(() -> pickRows(null));
+        menu(L.t("Сітка робочого столу"), n, a);
+    }
+
+    /** Найменше місце з усіх екранів: вибрані ряди мають уміститися на кожному. */
+    private float least() {
+        float h = Float.MAX_VALUE;
+        for (int k = 0; k < pages.size(); k++) h = Math.min(h, gridHeight(k));
+        return h;
+    }
+
+    private void pickCols() {
+        int most = Math.max(Grid.MIN_COLS, Grid.maxCols(gridWidth())), r = Cfg.rows(this), cur = Cfg.cols(this), at = -1;
+        String[] n = new String[most - Grid.MIN_COLS + 1];
+        for (int k = 0; k < n.length; k++) {
+            int c = k + Grid.MIN_COLS;
+            if (c == cur) at = k;
+            int rows = r < 0 ? Grid.autoRows(least(), comfy()) : r;
+            n[k] = L.cols(c) + (rows > 0 ? ", " + L.icons(c * rows) : "");
+        }
+        pick(L.t("Стовпців"), n, at, w -> applyGrid(w + Grid.MIN_COLS, r, null));
+    }
+
+    /** then — що зробити, коли ряди вибрано. */
+    private void pickRows(Runnable then) {
+        int c = Math.min(Cfg.cols(this), Grid.maxCols(gridWidth())), most = Grid.maxRows(least()), auto = Grid.autoRows(least(), comfy()), cur = Cfg.rows(this);
+        List<String> n = new ArrayList<>();
+        List<Integer> v = new ArrayList<>();
+        if (then == null) {
+            n.add(rowsName(0));
+            v.add(0);
+        }
+        n.add(L.t("автоматично") + ", " + L.t("зараз") + " " + L.rows(auto) + ", " + L.icons(auto * c));
+        v.add(-1);
+        for (int r = Grid.MIN_ROWS; r <= most; r++) {
+            n.add(L.rows(r) + ", " + L.icons(r * c));
+            v.add(r);
+        }
+        pick(L.t("Рядів"), n.toArray(new String[0]), then == null ? v.indexOf(cur) : -1, w -> applyGrid(Cfg.cols(this), v.get(w), then));
+    }
+
+    /** Як choose, але екран оновлює той, хто питав: спершу може бути ще одне запитання. */
+    private void pick(String title, String[] names, int checked, Pick p) {
+        new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(names, checked, (d, w) -> {
+            d.dismiss();
+            p.pick(w);
+        }).setNegativeButton(L.t("Скасувати"), null).show();
+    }
+
+    private void applyGrid(int c, int r, Runnable then) {
+        List<List<Store.Entry>> next = Store.fromJson(Store.toJson(pages));
+        int eff = r != 0 ? Math.min(c, Grid.maxCols(gridWidth())) : c;
+        Grid.Fit f = Grid.fit(next, eff, limits(r), limit(pages.size(), r), free(), true);
+        Runnable go = () -> {
+            Cfg.put(this, Cfg.COLS, c);
+            Cfg.put(this, Cfg.ROWS, r);
+            pages = next;
+            savePages();
+            refresh();
+            say(L.t("Сітка робочого столу") + ": " + L.cols(c) + ", " + rowsName(r));
+            if (then != null) then.run();
+        };
+        if (f.moved == 0) go.run();
+        else askRoom(f, go);
+    }
+
+    // ---------- Збірка 25: малювання нового столу ----------
+
+    private void showBoard(List<Store.Entry> home) {
+        boolean grid = Cfg.grid(this);
+        if (grid && !free()) home.removeIf(e -> e.gap);
+        Grid.Layout l = layout(home);
+        int shown = 0;
+        for (int k = 0; k < home.size(); k++) {
+            Store.Entry e = home.get(k);
+            Row r;
+            if (label(e).isEmpty()) {
+                if (!grid) continue;
+                r = row("", null, null);
+                r.gap = true;
+            } else {
+                r = entryRow(home, e, W_PAGE);
+                shown++;
+            }
+            r.cell = l.cell(k);
+            rows.add(r);
+        }
+        for (Store.Entry e : Store.widgets(home)) widgetRow(l, e, false);
+        if (shown == 0 && Store.widgets(home).isEmpty()) {
+            rows.clear();
+            Row r = row(page == 0 && pages.size() == 1
+                    ? L.t("Тут поки порожньо. Натисніть, щоб вибрати програми.")
+                    : L.t("Екран порожній. Натисніть, щоб вибрати програми."), this::chooseApps, null);
+            r.cell = 0;
+            r.w = l.cols;
+            rows.add(r);
+        }
+        buildPageButtons();
+        showDesk(pageName(page) + " " + L.t("з") + " " + pages.size(), true);
+    }
+
+    /** Рядок віджета; dead — під час переміщення ярлика він лише займає місце. */
+    private void widgetRow(Grid.Layout l, Store.Entry e, boolean dead) {
+        int[] at = l.at.get(e);
+        Row r = row(e.name, null, null);
+        r.entry = e;
+        r.gap = dead;
+        r.w = at[2];
+        r.h = at[3];
+        r.cell = at[1] * l.cols + at[0];
+        if (Cfg.grid(this)) rows.add(r);
+        else rows.add(Math.min(rows.size(), listAt(e, l)), r);
+    }
+
+    /** Місце віджета в простому списку: скільки ярликів перед ним. */
+    private int listAt(Store.Entry e, Grid.Layout l) {
+        int n = 0, icons = e.at;
+        if (icons < 0) {
+            int[] a = l.at.get(e);
+            icons = 0;
+            while (icons < cur().size() && l.cell(icons) < a[1] * l.cols + a[0]) icons++;
+        }
+        for (int k = 0; k < rows.size(); k++) {
+            Row r = rows.get(k);
+            if (r.entry != null && r.entry.widget) continue;
+            if (n++ >= icons) return k;
+        }
+        return rows.size();
+    }
+
+    /** Показати рядки: у новій розкладці або, як раніше, списком чи GridView. */
+    private void showDesk(String title, boolean allowGrid) {
+        if (!onBoard()) {
+            showList(title, allowGrid);
+            return;
+        }
+        heading.setText(title);
+        listView.setVisibility(View.GONE);
+        gridView.setVisibility(View.GONE);
+        widgetScroll.setVisibility(View.GONE);
+        desk.setVisibility(View.VISIBLE);
+        board.list = !Cfg.grid(this);
+        if (!board.list) rows.sort((a, b) -> Integer.compare(a.cell, b.cell));
+        List<View> want = new ArrayList<>();
+        java.util.ArrayDeque<TextView> spare = new java.util.ArrayDeque<>();
+        for (int k = 0; k < board.getChildCount(); k++) if (board.getChildAt(k) instanceof TextView) spare.add((TextView) board.getChildAt(k));
+        for (Row r : rows) {
+            View v;
+            if (r.entry != null && r.entry.widget && !r.gap) v = frame(r.entry);
+            else {
+                v = spare.isEmpty() ? new TextView(this) : spare.poll();
+                if (v.getId() == View.NO_ID) {
+                    v.setId(View.generateViewId());
+                    ((TextView) v).setIncludeFontPadding(false);
+                    v.setBackground(selector());
+                }
+                v.setOnClickListener(r.click == null ? null : x -> r.click.run());
+                v.setOnLongClickListener(r.longClick == null ? null : x -> {
+                    r.longClick.run();
+                    return true;
+                });
+                v.setClickable(r.click != null);
+                v.setLongClickable(r.longClick != null);
+                v.setFocusable(r.click != null);
+            }
+            v.setTag(r);
+            Board.At a = new Board.At();
+            int c = cols();
+            a.x = Math.max(0, r.cell) % c;
+            a.y = Math.max(0, r.cell) / c;
+            a.w = r.w;
+            a.h = r.h;
+            if (board.list && v instanceof DeskHost.Frame) a.px = listHeight(r.entry);
+            v.setLayoutParams(a);
+            want.add(v);
+        }
+        boolean same = want.size() == board.getChildCount();
+        for (int k = 0; same && k < want.size(); k++) same = want.get(k) == board.getChildAt(k);
+        if (!same) {
+            board.removeAllViews();
+            for (View v : want) board.addView(v);
+        }
+        // Порядок читання: рядами, зліва направо, разом з усім, що всередині віджета.
+        int prev = View.NO_ID;
+        for (View v : want) {
+            Row r = (Row) v.getTag();
+            if (r.gap) continue;
+            View first = v instanceof DeskHost.Frame ? ((DeskHost.Frame) v).handle : v;
+            first.setAccessibilityTraversalAfter(prev);
+            prev = v instanceof DeskHost.Frame && ((DeskHost.Frame) v).body != null ? ((DeskHost.Frame) v).body.getId() : first.getId();
+        }
+        redrawBoard();
+        desk.requestLayout();
+    }
+
+    private int deskW = 0, deskH = 0;
+
+    /** Стало відомо справжнє місце (або воно змінилося: віджети зверху, панель, поворот). Елементи лишаються ті самі, тож фокус не губиться. */
+    private void deskSize(int w, int h) {
+        measured(w, h);
+        if (w == deskW && h == deskH || w <= 0 || h <= 0) return;
+        deskW = w;
+        deskH = h;
+        redrawBoard();
+    }
+
+    /** Порахувати ряди й вигляд клітинок і оновити написи та значки. */
+    private void redrawBoard() {
+        if (desk.getVisibility() != View.VISIBLE) return;
+        int w = deskW > 0 ? deskW : getResources().getDisplayMetrics().widthPixels, h = deskH > 0 ? deskH : dp(400), set = Cfg.rows(this), c = cols(), need = 1;
+        for (int k = 0; k < board.getChildCount(); k++) {
+            Board.At a = (Board.At) board.getChildAt(k).getLayoutParams();
+            need = Math.max(need, a.y + a.h);
+        }
+        board.cols = c;
+        int fit = set > 0 ? set : Grid.autoRows(h / density(), comfy());
+        board.rows = Math.max(fit, need);
+        // Вибрані ряди заповнюють місце; якщо зайнято більше, ніж вибрано, решту видно прокруткою.
+        board.rowPx = set == 0 ? dp(80) - dp(52) + iconSize(true, 0) + (int) (1.2f * Cfg.lines(this) * fontPx())
+                : Grid.rowPx(h, set > 0 ? set : board.rows, (int) Math.ceil(Grid.MIN * density()));
+        int icon = Cfg.icons(this) == 0 ? 0 : dp(ICON_DP[Cfg.icons(this)]);
+        Grid.Look look = Grid.look(w / c, board.rowPx, fontPx(), Math.min(fontPx(), 10 * density()), Cfg.lines(this), icon, density());
+        for (int k = 0; k < board.getChildCount(); k++) {
+            View v = board.getChildAt(k);
+            Row r = (Row) v.getTag();
+            if (v instanceof TextView) {
+                bind((TextView) v, r, !board.list, board.list ? null : look, w);
+                if (r.entry != null && r.entry.widget) ((TextView) v).setCompoundDrawables(null, null, null, null);
+            } else if (v instanceof DeskHost.Frame) sizeWidget((DeskHost.Frame) v, r, w, c);
+        }
+    }
+
+    /** Написи чи значки змінилися: оновити на місці. */
+    private void redraw() {
+        if (desk.getVisibility() == View.VISIBLE) redrawBoard();
+        else adapter.notifyDataSetChanged();
+    }
+
+    private View boardView(Row r) {
+        for (int k = 0; k < board.getChildCount(); k++) if (board.getChildAt(k).getTag() == r) return board.getChildAt(k);
+        return null;
+    }
+
+    // ---------- Збірка 25: віджети на робочому столі ----------
+
+    private final java.util.Map<Integer, DeskHost.Frame> frames = new java.util.HashMap<>();
+    private final java.util.Set<Integer> broken = new java.util.HashSet<>();
+
+    private String size(int w, int h) {
+        return w + " " + L.t("на") + " " + h;
+    }
+
+    private DeskHost.Frame frame(Store.Entry e) {
+        AppWidgetProviderInfo info = e.wid == 0 ? null : awm.getAppWidgetInfo(e.wid);
+        DeskHost.Frame f = e.wid == 0 ? null : frames.get(e.wid);
+        boolean live = info != null && !broken.contains(e.wid);
+        if (f == null || live != f.body instanceof AppWidgetHostView) {
+            if (f == null) f = new DeskHost.Frame(this);
+            TextView no = DeskHost.broken(this);
+            View body = no;
+            if (e.wid == 0) no.setText(e.name + ". " + L.t("Натисніть, щоб додати знову"));
+            else if (live) {
+                try {
+                    DeskHost.Live v = (DeskHost.Live) host.createView(getApplicationContext(), e.wid, info);
+                    v.desk(() -> {
+                        broken.add(e.wid);
+                        refresh();
+                    });
+                    body = v;
+                } catch (RuntimeException x) {
+                    Journal.add(this, "віджет " + e.name + ": " + x);
+                    broken.add(e.wid);
+                }
+            }
+            f.body(body);
+            if (e.wid != 0) frames.put(e.wid, f);
+        }
+        f.handle.setContentDescription(L.t("Віджет ") + e.name + (Cfg.grid(this) ? ", " + size(e.w, e.h) : ""));
+        f.handle.setAccessibilityDelegate(new WidgetActions(e));
+        f.menu(() -> {
+            if (e.wid == 0) replaceWidget(e);
+            else widgetMenu(e);
+        });
+        return f;
+    }
+
+    private int listHeight(Store.Entry e) {
+        AppWidgetProviderInfo i = e.wid == 0 ? null : awm.getAppWidgetInfo(e.wid);
+        return Math.max(dp(80), Math.min(dp(400), Math.max(i == null ? 0 : i.minHeight, e.h * dp(72))));
+    }
+
+    /** Сказати віджету його розмір: багато віджетів від цього міняють вигляд. */
+    private void sizeWidget(DeskHost.Frame f, Row r, int w, int c) {
+        if (!(f.body instanceof AppWidgetHostView)) return;
+        int pw = board.list ? w : w * r.w / c, ph = board.list ? listHeight(r.entry) : board.rowPx * r.h;
+        int dw = (int) (pw / density()), dh = (int) (ph / density());
+        String key = dw + "x" + dh;
+        if (key.equals(f.body.getTag())) return;
+        f.body.setTag(key);
+        try {
+            ((AppWidgetHostView) f.body).updateAppWidgetSize(null, dw, dh, dw, dh);
+        } catch (RuntimeException e) {
+            Journal.add(this, "розмір віджета: " + e);
+        }
+    }
+
+    /** Дії віджета для екранного читача. */
+    private final class WidgetActions extends View.AccessibilityDelegate {
+        private final Store.Entry e;
+
+        WidgetActions(Store.Entry e) {
+            this.e = e;
+        }
+
+        @Override
+        public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo i) {
+            super.onInitializeAccessibilityNodeInfo(host, i);
+            if (locked()) return;
+            int[] ids = {R.id.act_move, R.id.act_resize, R.id.act_page, R.id.act_remove};
+            String[] names = {"Перемістити", "Змінити розмір", "Перенести на інший екран", "Прибрати"};
+            for (int k = 0; k < ids.length; k++) {
+                if (ids[k] == R.id.act_resize && !Cfg.grid(MainActivity.this)) continue;
+                i.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(ids[k], L.t(names[k])));
+            }
+        }
+
+        @Override
+        public boolean performAccessibilityAction(View host, int action, Bundle args) {
+            if (locked()) return super.performAccessibilityAction(host, action, args);
+            if (action == R.id.act_move) startMove(e, cur(), false);
+            else if (action == R.id.act_resize) resizeWidget(e);
+            else if (action == R.id.act_page) widgetToPage(e);
+            else if (action == R.id.act_remove) removeDeskWidget(e);
+            else return super.performAccessibilityAction(host, action, args);
+            return true;
+        }
+    }
+
+    private void widgetMenu(Store.Entry e) {
+        List<String> n = new ArrayList<>();
+        List<Runnable> a = new ArrayList<>();
+        if (locked()) {
+            n.add(L.t("Відімкнути розкладку"));
+            a.add(this::flipLock);
+        } else {
+            n.add(L.t("Перемістити"));
+            a.add(() -> startMove(e, cur(), false));
+            if (Cfg.grid(this)) {
+                n.add(L.t("Змінити розмір"));
+                a.add(() -> resizeWidget(e));
+            }
+            n.add(L.t("Перенести на інший екран"));
+            a.add(() -> widgetToPage(e));
+            n.add(L.t("Прибрати"));
+            a.add(() -> removeDeskWidget(e));
+        }
+        menu(L.t("Віджет ") + e.name, n, a);
+    }
+
+    private void removeDeskWidget(Store.Entry e) {
+        Grid.remove(cur(), e, cols(), limit(page), free());
+        if (e.wid != 0) Backup.trash(this, e.wid);
+        savePages();
+        refresh();
+        say(L.t("Прибрано. Повернути: довге натискання на кнопці екрана, «Повернути останню зміну»."));
+    }
+
+    /** Під час запуску: стерти прибрані віджети, які вже ніхто не поверне. */
+    private void emptyTrash() {
+        String s = Cfg.p(this).getString("last_trash", "");
+        if (s.isEmpty() || !undo.isEmpty()) return;
+        java.util.Set<Integer> live = Store.deskIds(pages);
+        live.addAll(Store.widgets(this));
+        for (String x : s.split(" ")) {
+            int id = Integer.parseInt(x);
+            if (!live.contains(id)) host.deleteAppWidgetId(id);
+        }
+        Cfg.put(this, "last_trash", "");
+    }
+
+    private void resizeWidget(Store.Entry e) {
+        int[] r = layout(cur()).at.get(e);
+        if (r == null) return;
+        int c = cols(), most = limit(page) > 0 ? limit(page) : Grid.MAX_ROWS, at = -1;
+        List<String> n = new ArrayList<>();
+        List<int[]> v = new ArrayList<>();
+        for (int h = 1; h <= most; h++) for (int w = 1; w <= c; w++) {
+            int cell = near(e, r[1] * c + r[0], w, h);
+            if (cell < 0) continue;
+            if (w == r[2] && h == r[3]) at = n.size();
+            n.add(size(w, h));
+            v.add(new int[]{cell, w, h});
+        }
+        pick(L.t("Розмір: стовпців на рядів"), n.toArray(new String[0]), at, k -> {
+            int[] x = v.get(k);
+            Grid.put(cur(), e, x[0], x[1], x[2], c, limit(page), free());
+            savePages();
+            refresh();
+            focusEntry(e);
+            say(L.t("Віджет ") + e.name + ", " + size(x[1], x[2]) + ". " + where(e));
+        });
+    }
+
+    /** Те саме місце або, якщо край екрана заважає, трохи лівіше чи вище — але так, щоб своя клітинка лишилася під віджетом. */
+    private int near(Store.Entry e, int cell, int w, int h) {
+        int c = cols(), best = -1;
+        for (int s : Grid.spots(cur(), e, w, h, c, limit(page), free())) {
+            int x = s % c, y = s / c, cx = cell % c, cy = cell / c;
+            if (cx < x || cx >= x + w || cy < y || cy >= y + h) continue;
+            if (s == cell) return s;
+            best = s;
+        }
+        return best;
+    }
+
+    private void widgetToPage(Store.Entry e) {
+        List<String> n = new ArrayList<>();
+        List<Integer> v = new ArrayList<>();
+        for (int k = 0; k <= pages.size(); k++) {
+            if (k == page || k < pages.size() && Grid.spots(pages.get(k), null, e.w, e.h, cols(), limit(k), free()).isEmpty()) continue;
+            n.add(k == pages.size() ? L.t("Новий екран") : pageName(k));
+            v.add(k);
+        }
+        new AlertDialog.Builder(this).setTitle(L.t("На який екран?")).setItems(n.toArray(new String[0]), (d, w) -> {
+            Grid.remove(cur(), e, cols(), limit(page), free());
+            e.at = -1;
+            placeWidget(e, v.get(w), -1);
+        }).setNegativeButton(L.t("Скасувати"), null).show();
+    }
+
+    /** Поставити віджет на екран k (може бути новий). Місце для нього вже перевірено. */
+    private void placeWidget(Store.Entry e, int k, int cell) {
+        if (k >= pages.size()) {
+            pages.add(new Store.Page());
+            k = pages.size() - 1;
+        }
+        List<Integer> s = Grid.spots(pages.get(k), null, e.w, e.h, cols(), limit(k), free());
+        if (s.isEmpty()) {
+            // Поки віджет налаштовували, місце зайняли.
+            placeWidget(e, roomFor(e.w, e.h, k + 1), -1);
+            return;
+        }
+        Grid.put(pages.get(k), e, s.contains(cell) ? cell : first(s, pages.get(k)), e.w, e.h, cols(), limit(k), free());
+        savePages();
+        mode = M_HOME;
+        folder = -1;
+        page = k;
+        refresh();
+        focusEntry(e);
+        say(L.t("Віджет ") + e.name + ": " + (Cfg.grid(this) ? where(e) : pageName(k)));
+    }
+
+    /** У сітці — перше вільне місце; у простому списку віджет стає після всіх ярликів. */
+    private int first(List<Integer> s, List<Store.Entry> page) {
+        int end = Cfg.grid(this) ? 0 : layout(page).need() * cols();
+        for (int c : s) if (c >= end) return c;
+        return s.get(0);
+    }
+
+    /** Перший екран, де вміститься віджет, починаючи з from; якщо такого немає — новий. */
+    private int roomFor(int w, int h, int from) {
+        for (int k = from; k < pages.size(); k++) if (!Grid.spots(pages.get(k), null, w, h, cols(), limit(k), free()).isEmpty()) return k;
+        return pages.size();
+    }
+
+    /** Місця, куди можна поставити віджет, який переміщують. */
+    private void showWidgetTargets(List<Store.Entry> home) {
+        Store.Entry e = mv.e;
+        Grid.Layout l = layout(home);
+        int c = cols();
+        if (Cfg.grid(this)) {
+            java.util.Set<Integer> can = new java.util.HashSet<>(Grid.spots(home, e, e.w, e.h, c, limit(page), free()));
+            java.util.Map<Integer, String> what = new java.util.HashMap<>();
+            for (int k = 0; k < home.size(); k++) if (!home.get(k).gap) what.put(l.cell(k), label(home.get(k)));
+            for (Store.Entry w : Store.widgets(home)) what.put(l.at.get(w)[1] * c + l.at.get(w)[0], w.name);
+            int end = Math.max(limit(page), l.need() + (limit(page) > 0 ? 0 : 1)) * c;
+            for (int k = 0; k < end; k++) {
+                final int cell = k;
+                boolean ok = can.contains(k);
+                String t = what.containsKey(k) ? what.get(k) : "·";
+                Row r = row(t, ok ? () -> dropWidget(cell) : null, null);
+                r.gap = !ok;
+                r.cell = k;
+                r.desc = L.t("Поставити сюди") + ", " + place(k, c);
+                rows.add(r);
+            }
+            if (can.isEmpty()) say(L.t("На цьому екрані немає місця для віджета ") + size(e.w, e.h) + ". " + L.t("Відкрийте інший екран."));
+        } else {
+            for (int k = 0; k <= home.size(); k++) {
+                final int at = k;
+                if (k < home.size() && label(home.get(k)).isEmpty()) continue;
+                Row r = row(k == home.size() ? L.t("У кінець екрана") : L.t("Перед ") + label(home.get(k)), () -> dropWidget(at), null);
+                rows.add(r);
+            }
+        }
+        buildPageButtons();
+        showDesk(L.t("Переміщую ") + e.name + ". " + pageName(page) + ". " + L.t("Виберіть місце"), true);
+    }
+
+    private void dropWidget(int cell) {
+        if (mv == null) return;
+        Moving m = mv;
+        mv = null;
+        Store.Entry e = m.e;
+        boolean grid = Cfg.grid(this), here = m.from == cur();
+        if (!grid) e.at = cell;
+        if (!here) {
+            if (m.from != null) Grid.remove(m.from, e, cols(), 0, free());
+            List<Integer> s = Grid.spots(cur(), null, e.w, e.h, cols(), limit(page), free());
+            if (s.isEmpty()) {
+                e.x = -1;
+                Store.widgets(cur()).add(e);
+            } else Grid.put(cur(), e, grid && s.contains(cell) ? cell : first(s, cur()), e.w, e.h, cols(), limit(page), free());
+        } else if (grid) Grid.put(cur(), e, cell, e.w, e.h, cols(), limit(page), free());
+        savePages();
+        refresh();
+        focusEntry(e);
+        say(L.t("Віджет ") + e.name + ": " + (grid ? where(e) : pageName(page)));
+    }
+
+    // ---------- Збірка 25: додати віджет ----------
+
+    /** Віджет, який зараз додають: стоїть у пам'яті, поки людина дає дозвіл і налаштовує його. */
+    private Store.Entry fresh;
+    private int freshPage, freshCell;
+    private boolean freshNew;
+
+    private void addWidget(int cell) {
+        if (Cfg.grid(this) && Cfg.rows(this) == 0) {
+            new AlertDialog.Builder(this).setMessage(L.t("Щоб поставити віджет на робочий стіл, спершу виберіть, скільки рядів у сітці."))
+                    .setPositiveButton(L.t("Вибрати ряди"), (d, w) -> pickRows(() -> addWidget(-1)))
+                    .setNegativeButton(L.t("Скасувати"), null).show();
+            return;
+        }
+        PackageManager pm = getPackageManager();
+        java.util.TreeMap<String, List<AppWidgetProviderInfo>> apps = new java.util.TreeMap<>(java.text.Collator.getInstance(new Locale("uk", "UA")));
+        for (AppWidgetProviderInfo i : awm.getInstalledProviders()) {
+            if ((i.widgetCategory & AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN) == 0) continue;
+            String app = i.provider.getPackageName();
+            try {
+                app = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(app, 0)));
+            } catch (Exception ignored) { }
+            if (!apps.containsKey(app)) apps.put(app, new ArrayList<>());
+            apps.get(app).add(i);
+        }
+        if (apps.isEmpty()) {
+            say(L.t("На цьому телефоні немає програм з віджетами"));
+            return;
+        }
+        List<String> n = new ArrayList<>(apps.keySet());
+        List<Runnable> a = new ArrayList<>();
+        for (String app : n) a.add(() -> {
+            List<String> n2 = new ArrayList<>();
+            List<Runnable> a2 = new ArrayList<>();
+            for (AppWidgetProviderInfo i : apps.get(app)) {
+                int[] s = usual(i);
+                n2.add(i.loadLabel(pm) + (Cfg.grid(this) ? ", " + size(s[0], s[1]) : ""));
+                a2.add(() -> startWidget(i, s, cell));
+            }
+            menu(app, n2, a2);
+        });
+        menu(L.t("Віджет якої програми?"), n, a);
+    }
+
+    /** Скільки клітинок потрібно віджету на цьому столі. */
+    private int[] usual(AppWidgetProviderInfo i) {
+        int c = cols(), r = limit(page) > 0 ? limit(page) : Grid.MAX_ROWS;
+        float w = gridWidth() * density() / c;
+        float h = !Cfg.grid(this) ? dp(72) : Cfg.rows(this) > 0 ? gridHeight(page) * density() / r : Math.max(dp(56), comfy() * density());
+        return new int[]{Math.max(1, Math.min(c, (int) Math.ceil(i.minWidth / w - 0.05f))), Math.max(1, Math.min(r, (int) Math.ceil(i.minHeight / h - 0.05f)))};
+    }
+
+    private void startWidget(AppWidgetProviderInfo i, int[] s, int cell) {
+        Store.Entry e = new Store.Entry();
+        e.widget = true;
+        e.comp = i.provider.flattenToString();
+        e.name = i.loadLabel(getPackageManager());
+        e.w = s[0];
+        e.h = s[1];
+        int k = roomFor(e.w, e.h, page);
+        if (k == page) {
+            bindWidget(e, i, k, cell, true);
+            return;
+        }
+        new AlertDialog.Builder(this).setMessage(L.t("На цьому екрані немає місця для віджета ") + size(e.w, e.h) + ". "
+                        + (k == pages.size() ? L.t("Поставити на новий екран?") : L.t("Поставити на") + " " + pageName(k) + "?"))
+                .setPositiveButton(L.t("Так"), (d, w) -> bindWidget(e, i, k, -1, true))
+                .setNegativeButton(L.t("Ні"), null).show();
+    }
+
+    private void bindWidget(Store.Entry e, AppWidgetProviderInfo i, int k, int cell, boolean isNew) {
+        fresh = e;
+        freshPage = k;
+        freshCell = cell;
+        freshNew = isNew;
+        pendingWidget = host.allocateAppWidgetId();
+        // Якщо лаунчер закриють посеред налаштування, номер зітреться під час наступного запуску.
+        Backup.trash(this, pendingWidget);
+        try {
+            if (awm.bindAppWidgetIdIfAllowed(pendingWidget, i.provider)) {
+                configWidget();
+                return;
+            }
+            startActivityForResult(new Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidget)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, i.provider), REQ_BIND_DESK);
+        } catch (Exception x) {
+            Journal.add(this, "додати віджет: " + x);
+            failWidget();
+        }
+    }
+
+    private void failWidget() {
+        fresh = null;
+        host.deleteAppWidgetId(pendingWidget);
+        say(L.t("Не вдалося додати віджет"));
+    }
+
+    private void configWidget() {
+        AppWidgetProviderInfo i = awm.getAppWidgetInfo(pendingWidget);
+        if (i == null) {
+            failWidget();
+            return;
+        }
+        boolean must = i.configure != null;
+        if (must && android.os.Build.VERSION.SDK_INT >= 28) must = (i.widgetFeatures & AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) == 0
+                || (i.widgetFeatures & AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE) == 0;
+        if (must) {
+            try {
+                host.startAppWidgetConfigureActivityForResult(this, pendingWidget, 0, REQ_CONF_DESK, null);
+                return;
+            } catch (Exception x) {
+                Journal.add(this, "налаштування віджета: " + x);
+            }
+        }
+        readyWidget();
+    }
+
+    private void deskResult(int req, int res) {
+        if (fresh == null) return;
+        if (res != RESULT_OK) {
+            fresh = null;
+            host.deleteAppWidgetId(pendingWidget);
+            say(L.t("Віджет не додано"));
+        } else if (req == REQ_BIND_DESK) configWidget();
+        else readyWidget();
+    }
+
+    private void readyWidget() {
+        Store.Entry e = fresh;
+        fresh = null;
+        if (!freshNew) {
+            // Віджет із резервної копії: місце й розмір ті самі. Список екранів за цей час могли прочитати наново.
+            for (List<Store.Entry> l : pages) for (Store.Entry x : Store.widgets(l)) if (x.wid == 0 && x.comp.equals(e.comp) && x.x == e.x && x.y == e.y) {
+                x.wid = pendingWidget;
+                savePages();
+                refresh();
+                focusEntry(x);
+                say(L.t("Віджет додано: ") + x.name);
+                return;
+            }
+        }
+        e.wid = pendingWidget;
+        placeWidget(e, freshPage, freshCell);
+    }
+
+    /** Місце віджета з резервної копії. */
+    private void replaceWidget(Store.Entry e) {
+        List<String> n = new ArrayList<>();
+        List<Runnable> a = new ArrayList<>();
+        n.add(L.t("Додати знову"));
+        a.add(() -> {
+            for (AppWidgetProviderInfo i : awm.getInstalledProviders()) if (i.provider.flattenToString().equals(e.comp)) {
+                bindWidget(e, i, page, -1, false);
+                return;
+            }
+            say(L.t("Програми цього віджета немає на телефоні"));
+        });
+        n.add(L.t("Прибрати"));
+        a.add(() -> removeDeskWidget(e));
+        menu(L.t("Віджет ") + e.name, n, a);
+    }
+
+    /** Віджет, який програма попросила закріпити, а людина вибрала робочий стіл. */
+    private void incomingWidget(int id) {
+        AppWidgetProviderInfo i = awm.getAppWidgetInfo(id);
+        if (i == null) return;
+        if (Cfg.grid(this) && Cfg.rows(this) == 0) {
+            Runnable old = () -> widgetReady(id);
+            new AlertDialog.Builder(this).setMessage(L.t("Щоб поставити віджет на робочий стіл, спершу виберіть, скільки рядів у сітці."))
+                    .setPositiveButton(L.t("Вибрати ряди"), (d, w) -> {
+                        // Поки ряди не вибрано, віджет чекає; якщо їх так і не виберуть, запитаємо знову.
+                        Shorts.incomingWidget(this, id);
+                        pickRows(() -> {
+                            for (int x : Shorts.takeWidgets(this)) incomingWidget(x);
+                        });
+                    })
+                    .setNegativeButton(L.t("На окремий екран віджетів"), (d, w) -> old.run())
+                    .setOnCancelListener(d -> old.run()).show();
+            return;
+        }
+        int[] s = usual(i);
+        Store.Entry e = new Store.Entry();
+        e.widget = true;
+        e.wid = id;
+        e.comp = i.provider.flattenToString();
+        e.name = i.loadLabel(getPackageManager());
+        e.w = s[0];
+        e.h = s[1];
+        placeWidget(e, roomFor(e.w, e.h, page), -1);
+    }
+
+    // ---------- Збірка 25: програма змінила назву чи значок свого ярлика ----------
+
+    private LauncherApps.Callback shortsWatch;
+
+    private void watchShortcuts() {
+        shortsWatch = new LauncherApps.Callback() {
+            @Override
+            public void onPackageRemoved(String p, android.os.UserHandle u) { }
+
+            @Override
+            public void onPackageAdded(String p, android.os.UserHandle u) { }
+
+            @Override
+            public void onPackageChanged(String p, android.os.UserHandle u) { }
+
+            @Override
+            public void onPackagesAvailable(String[] p, android.os.UserHandle u, boolean r) { }
+
+            @Override
+            public void onPackagesUnavailable(String[] p, android.os.UserHandle u, boolean r) { }
+
+            @Override
+            public void onShortcutsChanged(String p, List<android.content.pm.ShortcutInfo> l, android.os.UserHandle u) {
+                syncShorts(p);
+            }
+        };
+        try {
+            ((LauncherApps) getSystemService(Context.LAUNCHER_APPS_SERVICE)).registerCallback(shortsWatch, main);
+        } catch (Exception e) {
+            shortsWatch = null;
+        }
+    }
+
+    /** Узяти нові назви й значки. Рядки лишаються на місці; нову назву каже лише ярлик під фокусом, один раз. */
+    private void syncShorts(String pkg) {
+        if (isDestroyed() || !Shorts.host(this)) return;
+        java.util.Map<String, java.util.Map<String, android.content.pm.ShortcutInfo>> seen = new java.util.HashMap<>();
+        boolean desk = false;
+        for (List<Store.Entry> l : pages) if (Shorts.sync(this, l, pkg, seen)) desk = true;
+        List<Store.Entry> d = dockNow != null && dockScroll.getVisibility() == View.VISIBLE ? dockNow : Cfg.dock(this);
+        boolean panel = Shorts.sync(this, d, pkg, seen);
+        if (!desk && !panel) return;
+        if (desk) Store.savePages(this, pages);
+        if (panel) Cfg.setDock(this, d);
+        // Це зробила програма, а не людина: у «Повернути» не пишемо.
+        last = state();
+        if (mv != null) return;
+        String news = null;
+        if (desk && mode == M_HOME) {
+            for (int k = 0; k < rows.size(); k++) {
+                Row r = rows.get(k);
+                if (r.entry == null || !r.entry.shortcut) continue;
+                String n = label(r.entry);
+                if (n.equals(r.text)) continue;
+                r.text = r.desc = n;
+                View v = this.desk.getVisibility() == View.VISIBLE ? boardView(r) : view().getChildAt(k - view().getFirstVisiblePosition());
+                if (v != null && v.isAccessibilityFocused()) news = n;
+            }
+            redraw();
+        }
+        if (panel && dockScroll.getVisibility() == View.VISIBLE) for (int k = 0; k < dockRow.getChildCount(); k++) {
+            View v = dockRow.getChildAt(k);
+            if (!(v.getTag() instanceof Store.Entry) || !((Store.Entry) v.getTag()).shortcut) continue;
+            Store.Entry e = (Store.Entry) v.getTag();
+            Button b = (Button) v;
+            boolean renamed = !label(e).contentEquals(b.getText());
+            b.setText(label(e));
+            b.setContentDescription(label(e));
+            Drawable ic = copy(iconOf(e));
+            if (ic != null) {
+                ic.setBounds(0, 0, dp(36), dp(36));
+                b.setCompoundDrawables(null, ic, null, null);
+            }
+            if (renamed && v.isAccessibilityFocused()) news = label(e);
+        }
+        if (news != null) say(news);
     }
 
     // ---------- «Перемістити»: вибрати ярлик, потім вказати місце ----------
@@ -1379,15 +2391,24 @@ public class MainActivity extends Activity {
     }
 
     private String cell(int k) {
-        int c = Cfg.cols(this);
+        int c = cols();
+        if (onBoard()) k = layout(cur()).cell(k);
+        return place(k, c);
+    }
+
+    private String place(int k, int c) {
         return L.t("ряд ") + (k / c + 1) + L.t(", стовпець ") + (k % c + 1);
     }
 
     /** Де тепер стоїть ярлик — для озвучення. */
     private String where(Store.Entry e) {
         List<Store.Entry> l = cur();
+        if (e.widget && Cfg.grid(this)) {
+            int[] r = layout(l).at.get(e);
+            return r == null ? "" : pageName(page) + ", " + place(r[1] * cols() + r[0], cols());
+        }
         int k = l.indexOf(e);
-        if (k < 0) return "";
+        if (k < 0) return pageName(page);
         if (Cfg.grid(this)) return pageName(page) + ", " + cell(k);
         int n = 0, all = real(l);
         String before = "";
@@ -1401,9 +2422,16 @@ public class MainActivity extends Activity {
 
     /** Замість ярликів — місця, куди можна поставити. */
     private void showTargets(List<Store.Entry> home) {
-        boolean grid = Cfg.grid(this), fr = free();
-        int c = Cfg.cols(this);
+        boolean grid = Cfg.grid(this), fr = free(), bd = onBoard();
+        if (mv.e.widget) {
+            showWidgetTargets(home);
+            return;
+        }
+        int c = cols();
         int n = fr ? Math.max(5 * c, (home.size() / c + 2) * c) : home.size();
+        Grid.Layout lay = bd ? layout(home) : null;
+        int rowsNow = limit(page);
+        if (bd && fr && rowsNow > 0) n = Math.max(lay.room(rowsNow), home.size());
         for (int k = 0; k < n; k++) {
             final int at = k;
             Store.Entry x = k < home.size() ? home.get(k) : null;
@@ -1412,11 +2440,13 @@ public class MainActivity extends Activity {
                 if (!fr) continue;
                 Row r = row("·", () -> drop(at, D_BEFORE), null);
                 r.desc = L.t("Порожнє місце") + place;
+                r.cell = bd ? lay.cell(k) : -1;
                 rows.add(r);
             } else if (x == mv.e) {
                 Row r = row(label(x), this::cancelMove, null);
                 r.desc = L.t("Зараз тут: ") + label(x) + place;
                 r.entry = x;
+                r.cell = bd ? lay.cell(k) : -1;
                 rows.add(r);
             } else {
                 String l = label(x).isEmpty() ? L.t("ще не встановлена програма") : label(x);
@@ -1427,12 +2457,18 @@ public class MainActivity extends Activity {
                 r.desc = (x.folder && !mv.e.folder ? L.t("Папка: ") + l + L.t(", покласти в неї або поставити поруч") : L.t("Перед ") + l) + place;
                 r.entry = x;
                 r.target = true;
+                r.cell = bd ? lay.cell(k) : -1;
                 rows.add(r);
             }
         }
-        if (!fr) rows.add(row(L.t("У кінець екрана"), () -> drop(Integer.MAX_VALUE, D_BEFORE), null));
+        if (!fr) {
+            Row r = row(L.t("У кінець екрана"), () -> drop(Integer.MAX_VALUE, D_BEFORE), null);
+            r.cell = bd ? lay.cell(home.size()) : -1;
+            rows.add(r);
+        }
         buildPageButtons();
-        showList(L.t("Переміщую ") + label(mv.e) + ". " + pageName(page) + ". " + L.t("Виберіть місце"), true);
+        if (bd) for (Store.Entry w : Store.widgets(home)) widgetRow(lay, w, true);
+        showDesk(L.t("Переміщую ") + label(mv.e) + ". " + pageName(page) + ". " + L.t("Виберіть місце"), true);
     }
 
     private static final int D_BEFORE = 0, D_AFTER = 1, D_SWAP = 2, D_INTO = 3, D_FOLDER = 4;
@@ -1481,16 +2517,18 @@ public class MainActivity extends Activity {
             if (x != null && l.contains(x)) at = l.indexOf(x);
         }
         Store.Entry shown = Store.place(l, m.from, m.from != null && free() && isPage(m.from), e, at, how, folderName, free());
-        if (m.dock) {
-            List<Store.Entry> d = Cfg.dock(this);
-            int k = dockIndex(d, e);
-            if (k >= 0) d.remove(k);
-            Cfg.setDock(this, d);
-        }
-        savePages();
-        refresh();
-        focusEntry(shown);
-        say(shown != e ? label(e) + ": " + L.t("у папці ") + label(shown) : label(e) + ": " + where(e));
+        commit(() -> {
+            if (m.dock) {
+                List<Store.Entry> d = Cfg.dock(this);
+                int k = dockIndex(d, e);
+                if (k >= 0) d.remove(k);
+                Cfg.setDock(this, d);
+                changed();
+            }
+            refresh();
+            show(shown);
+            say(shown != e ? label(e) + ": " + L.t("у папці ") + label(shown) : label(e) + ": " + where(e));
+        });
     }
 
     private void dropDock(int at) {
@@ -1533,6 +2571,16 @@ public class MainActivity extends Activity {
     }
 
     private void focusRow(int k) {
+        if (desk.getVisibility() == View.VISIBLE) {
+            main.postDelayed(() -> {
+                View c = k < rows.size() ? boardView(rows.get(k)) : null;
+                if (c == null) return;
+                if (c.getBottom() > desk.getScrollY() + desk.getHeight() || c.getTop() < desk.getScrollY()) desk.scrollTo(0, c.getTop());
+                if (c instanceof DeskHost.Frame) c = ((DeskHost.Frame) c).handle;
+                c.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+            }, 300);
+            return;
+        }
         AbsListView v = view();
         if (k < v.getFirstVisiblePosition() || k > v.getLastVisiblePosition()) v.setSelection(k);
         main.postDelayed(() -> {
@@ -1563,9 +2611,10 @@ public class MainActivity extends Activity {
             if (w == page) return;
             take(cur(), e);
             put(pages.get(w), e);
-            savePages();
-            refresh();
-            say(L.t("Перенесено на") + " " + pageName(w));
+            commit(() -> {
+                refresh();
+                say(L.t("Перенесено на") + " " + pageName(pageOf(e, w)));
+            });
         });
     }
 
@@ -1625,9 +2674,10 @@ public class MainActivity extends Activity {
                 acts.add(() -> {
                     list.remove(e);
                     put(cur(), e);
-                    savePages();
-                    refresh();
-                    say(L.t("Винесено на") + " " + pageName(page));
+                    commit(() -> {
+                        refresh();
+                        say(L.t("Винесено на") + " " + pageName(pageOf(e, page)));
+                    });
                 });
             }
             names.add(L.t("Налаштувати ярлик: назва, значок, друга дія"));
@@ -1639,9 +2689,10 @@ public class MainActivity extends Activity {
                     if (k < 0) return;
                     list.remove(k);
                     list.addAll(k, e.items);
-                    savePages();
-                    refresh();
-                    say(L.t("Папку розібрано"));
+                    commit(() -> {
+                        refresh();
+                        say(L.t("Папку розібрано"));
+                    });
                 });
             }
             // Коли всі програми на столах, прибрати програму з екрана не можна — лише сховати.
@@ -1698,7 +2749,7 @@ public class MainActivity extends Activity {
         acts.add(() -> askText(L.t("Назва ярлика (порожньо — як було)"), label(e), n -> {
             if (e.folder) {
                 if (!n.isEmpty()) e.name = n;
-            } else e.label = n;
+            } else e.label = n.equals(e.shortcut ? e.name : e.isApp() ? Apps.label(this, e.comp) : "") ? "" : n;
             saveEntry(list, e, place);
             say(L.t("Назва: ") + label(e));
         }));
@@ -1826,6 +2877,7 @@ public class MainActivity extends Activity {
     // ---------- Ярлики інших програм ----------
 
     private GotEntry shortFor;
+    private String shortPkg = "";
 
     private interface GotIcon {
         void got(Drawable d);
@@ -1852,6 +2904,7 @@ public class MainActivity extends Activity {
         for (int k = 0; k < names.length; k++) names[k] = x.get(k)[0];
         new AlertDialog.Builder(this).setTitle(L.t("Ярлик якої програми?")).setItems(names, (d, w) -> {
             shortFor = g;
+            shortPkg = x.get(w)[1];
             try {
                 startActivityForResult(new Intent(Intent.ACTION_CREATE_SHORTCUT).setClassName(x.get(w)[1], x.get(w)[2]), REQ_SHORTCUT);
             } catch (Exception e) {
@@ -1863,6 +2916,7 @@ public class MainActivity extends Activity {
 
     /** Ярлики, які програми попросили додати, поки стіл був не на екрані. */
     private void absorb() {
+        for (int id : Shorts.takeWidgets(this)) incomingWidget(id);
         List<Store.Entry> l = Shorts.takeIncoming(this);
         if (l.isEmpty()) return;
         List<Store.Entry> ask = new ArrayList<>();
@@ -1874,10 +2928,9 @@ public class MainActivity extends Activity {
                 was = true;
             }
         }
-        if (was) {
-            savePages();
+        if (was) commit(() -> {
             if (mode == M_HOME && mv == null) refresh();
-        }
+        });
         for (Store.Entry e : ask) {
             e.ask = false;
             new AlertDialog.Builder(this).setTitle(L.t("Додати ярлик на робочий стіл?")).setMessage(e.name)
@@ -1962,6 +3015,10 @@ public class MainActivity extends Activity {
     /** Довгий чи подвійний дотик саме до порожнього місця столу. */
     private boolean emptyAt(MotionEvent e) {
         if (mode != M_HOME || folder >= 0 || mv != null) return false;
+        if (desk.getVisibility() == View.VISIBLE) {
+            View v = board.at(e.getX(), e.getY() + desk.getScrollY());
+            return v == null || v.getTag() instanceof Row && ((Row) v.getTag()).gap;
+        }
         AbsListView v = view();
         int k = v.pointToPosition((int) e.getX(), (int) e.getY());
         return k < 0 || k >= rows.size() || rows.get(k).gap;
@@ -2049,9 +3106,9 @@ public class MainActivity extends Activity {
             if (!Store.onAnyPage(pages, a.component)) {
                 names.add(L.t("Винести на робочий стіл"));
                 acts.add(() -> choosePage(L.t("На який екран?"), w -> {
-                    put(pages.get(w), Store.Entry.app(a.component));
-                    savePages();
-                    say(L.t("Винесено на") + " " + pageName(w));
+                    Store.Entry e = Store.Entry.app(a.component);
+                    put(pages.get(w), e);
+                    commit(() -> say(L.t("Винесено на") + " " + pageName(pageOf(e, w))));
                 }));
             }
             names.add(L.t("Винести й вибрати місце"));
@@ -2235,7 +3292,7 @@ public class MainActivity extends Activity {
         Cfg.put(this, Cfg.VIEW, w == 0 ? "list" : "grid");
         Cfg.put(this, Cfg.COMPACT, w == 2);
         if (w == 2) {
-            Cfg.put(this, Cfg.COLS, 4);
+            if (Cfg.rows(this) == 0) Cfg.put(this, Cfg.COLS, 4);
             Cfg.put(this, Cfg.FREE, true);
             Cfg.put(this, Cfg.DOCK_ON, true);
             Cfg.put(this, Cfg.BG, "wallpaper");
@@ -2323,7 +3380,10 @@ public class MainActivity extends Activity {
                         undo.clear();
                         last = null;
                         L.init(this);
-                        Toast.makeText(getApplicationContext(), L.t("Відновлено"), Toast.LENGTH_LONG).show();
+                        boolean again = false;
+                        for (List<Store.Entry> l : Store.pages(this)) for (Store.Entry e : Store.widgets(l)) again |= e.wid == 0;
+                        Toast.makeText(getApplicationContext(), L.t("Відновлено") + (again ? ". " + L.t("Віджети робочого столу додайте знову: натисніть на місце віджета.") : ""),
+                                Toast.LENGTH_LONG).show();
                         recreate();
                     } catch (Throwable e) {
                         Journal.add(this, "відновлення: " + e);
@@ -2350,6 +3410,7 @@ public class MainActivity extends Activity {
         heading.setText(L.t("Віджети"));
         listView.setVisibility(View.GONE);
         gridView.setVisibility(View.GONE);
+        desk.setVisibility(View.GONE);
         widgetScroll.setVisibility(View.VISIBLE);
         widgetBox.removeAllViews();
         timeView = batteryView = missedView = smsView = null;
@@ -2464,6 +3525,7 @@ public class MainActivity extends Activity {
         @Override
         public void onReceive(Context c, Intent i) {
             Apps.invalidate();
+            broken.clear();
             if (mode == M_ALL || mode == M_HOME) refresh();
             else syncDesk();
         }
@@ -2481,6 +3543,8 @@ public class MainActivity extends Activity {
                 .setTitle(L.t("Який робочий стіл вам зручніший?"))
                 .setItems(new String[]{L.t("Звичайний: сітка значків і панель знизу"), L.t("Простий список великими рядками")}, (d, w) -> {
                     setLook(w == 0 ? 2 : 0);
+                    if (w == 0) Cfg.put(this, Cfg.ROWS, -1);
+                    last = state();
                     refresh();
                     welcome();
                 })
@@ -2521,11 +3585,12 @@ public class MainActivity extends Activity {
                         if (checked[k] && !on) put(cur(), Store.Entry.app(comp));
                         if (!checked[k] && on) removeEverywhere(comp);
                     }
-                    savePages();
                     Cfg.put(this, Cfg.SETUP_DONE, true);
-                    setMode(M_HOME, false);
-                    say(pageName(page) + ": " + L.count(real(cur())));
-                    askDefaultHome();
+                    commit(() -> {
+                        setMode(M_HOME, false);
+                        say(pageName(page) + ": " + L.count(real(cur())));
+                        askDefaultHome();
+                    });
                 })
                 .setNegativeButton(L.t("Скасувати"), (d, w) -> Cfg.put(this, Cfg.SETUP_DONE, true))
                 .show();
@@ -2625,7 +3690,7 @@ public class MainActivity extends Activity {
             List<Runnable> a = new ArrayList<>();
             n.add(L.t("Додати екран"));
             a.add(() -> {
-                pages.add(new ArrayList<>());
+                pages.add(new Store.Page());
                 savePages();
                 showSettings();
                 say(L.t("Додано") + " " + pageName(pages.size() - 1));
@@ -2650,20 +3715,26 @@ public class MainActivity extends Activity {
         if (!undo.isEmpty()) look.add(row(L.t("Повернути останню зміну"), this::undoLast, null));
         look.add(opt(L.t("Лічильник сповіщень на ярликах"), Badges.on(this) && !Badges.allowed(this) ? L.t("немає доступу") : yesNo(Badges.on(this)), this::flipBadges));
         look.add(opt(L.t("Набір значків"), packName(), this::pickPack));
-        // Версія 6: скільки значків у ряду сітки (рядків — скільки влізе, далі прокрутка).
         // Версія 7: панель швидкого запуску внизу.
         look.add(opt(L.t("Панель знизу"), yesNo(Cfg.dockOn(this)), () -> {
             Cfg.put(this, Cfg.DOCK_ON, !Cfg.dockOn(this));
+            // Панель забирає або звільняє місце: щоб сітка одразу рахувала правильно, не чекаючи робочого столу.
+            int d = (dockScroll.getHeight() > 0 ? dockScroll.getHeight() : dp(76)) * (Cfg.dockOn(this) ? -1 : 1);
+            heights.replaceAll((k, h) -> h + d);
+            Cfg.put(this, "last_grid_h", Cfg.p(this).getInt("last_grid_h", 0) + d);
             showSettings();
         }));
         look.add(opt(L.t("Скільки ярликів видно на панелі"), String.valueOf(Cfg.dockVisible(this)), () -> {
             String[] n = {"3", "4", "5", "6"};
             choose(L.t("Скільки ярликів видно на панелі"), n, Cfg.dockVisible(this) - 3, w -> Cfg.put(this, Cfg.DOCK_VIS, w + 3));
         }));
-        look.add(opt(L.t("Стовпців у сітці"), String.valueOf(Cfg.cols(this)), () -> {
-            String[] n = {"3", "4", "5", "6", "7"};
-            choose(L.t("Стовпців у сітці"), n, Cfg.cols(this) - 3, w -> Cfg.put(this, Cfg.COLS, w + 3));
-        }));
+        look.add(opt(L.t("Сітка робочого столу"), L.cols(Cfg.cols(this)) + ", " + rowsName(Cfg.rows(this)), this::gridMenu));
+        if (Cfg.grid(this)) {
+            look.add(opt(L.t("Розмір значків"), L.t(ICON_NAMES[Cfg.icons(this)]),
+                    () -> choose(L.t("Розмір значків"), L.all(ICON_NAMES), Cfg.icons(this), w -> Cfg.put(this, Cfg.ICONS, w))));
+            look.add(opt(L.t("Назви під значками"), L.t(LINE_NAMES[2 - Cfg.lines(this)]),
+                    () -> choose(L.t("Назви під значками"), L.all(LINE_NAMES), 2 - Cfg.lines(this), w -> Cfg.put(this, Cfg.LINES, 2 - w))));
+        }
         look.add(opt(L.t("Розмір шрифту"), L.t(FONT_NAMES[Math.max(0, Math.min(2, Cfg.font(this)))]),
                 () -> choose(L.t("Розмір шрифту"), L.all(FONT_NAMES), Cfg.font(this), w -> Cfg.put(this, Cfg.FONT, w))));
         look.add(opt(L.t("Фон"), L.t(BG_NAMES[indexOf(BG_KEYS, Cfg.p(this).getString(Cfg.BG, "carpathians"))]),
@@ -2977,10 +4048,12 @@ public class MainActivity extends Activity {
 
     private void putContactOnDesk(Store.Contact sc) {
         choosePage(L.t("На який екран?"), w -> {
-            put(pages.get(w), Store.Entry.contact(sc.id));
-            savePages();
-            refresh();
-            say(L.t("Винесено на") + " " + pageName(w));
+            Store.Entry e = Store.Entry.contact(sc.id);
+            put(pages.get(w), e);
+            commit(() -> {
+                refresh();
+                say(L.t("Винесено на") + " " + pageName(pageOf(e, w)));
+            });
         });
     }
 
@@ -3095,15 +4168,20 @@ public class MainActivity extends Activity {
                 }
             }
             widgetReady(id);
+        } else if (req == REQ_BIND_DESK || req == REQ_CONF_DESK) {
+            deskResult(req, res);
         } else if (req == REQ_CONF_WIDGET) {
             if (res == RESULT_OK) widgetReady(pendingWidget);
             else host.deleteAppWidgetId(pendingWidget);
         } else if (req == REQ_SHORTCUT) {
             GotEntry g = shortFor;
             shortFor = null;
-            if (res != RESULT_OK) return;
-            Store.Entry e = Shorts.fromResult(this, data);
-            if (e == null) say(L.t("Програма не дала ярлика"));
+            boolean tasker = shortPkg.startsWith("net.dinglisch.android.tasker");
+            Store.Entry e = res == RESULT_OK ? Shorts.fromResult(this, data) : null;
+            if (e == null) Journal.add(this, "ярлик від " + shortPkg + ": немає, відповідь " + res);
+            if (e == null && tasker) info("Tasker", L.t("Цей ярлик додайте з самої програми Tasker: відкрийте завдання, потім «Додати на головний екран»."), null, null);
+            else if (e == null && res != RESULT_OK) return;
+            else if (e == null) say(L.t("Програма не дала ярлика"));
             else if (g != null) g.got(e);
             else addShortcut(e);
         } else if (req == REQ_ICON) {
@@ -3179,7 +4257,7 @@ public class MainActivity extends Activity {
         boolean was = false;
         for (Row r : rows) {
             Store.Entry e = r.entry;
-            if (e == null || !(e.isApp() || e.folder)) continue;
+            if (e == null || r.target || !(e.isApp() || e.folder)) continue;
             String t = e.folder ? L.t("Папка: ") + label(e) + ", " + L.count(e.items.size()) : label(e);
             String d = badge(e, t, true);
             if (d.equals(r.desc)) continue;
@@ -3187,7 +4265,7 @@ public class MainActivity extends Activity {
             r.text = badge(e, t, false);
             was = true;
         }
-        if (was) adapter.notifyDataSetChanged();
+        if (was) redraw();
         if (dockScroll.getVisibility() != View.VISIBLE) return;
         for (int k = 0; k < dockRow.getChildCount(); k++) {
             View v = dockRow.getChildAt(k);
@@ -3196,6 +4274,20 @@ public class MainActivity extends Activity {
             ((Button) v).setText(badge(e, label(e), false));
             v.setContentDescription(badge(e, label(e), true));
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        syncShorts(null);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        try {
+            if (shortsWatch != null) ((LauncherApps) getSystemService(Context.LAUNCHER_APPS_SERVICE)).unregisterCallback(shortsWatch);
+        } catch (Exception ignored) { }
     }
 
     /** Лаунчер був на екрані щонайменше 0,7 с до цього натискання (а не щойно відкрився з іншої програми). */

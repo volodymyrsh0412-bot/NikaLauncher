@@ -39,11 +39,15 @@ public class PinActivity extends Activity {
         try {
             name = widget ? r.getAppWidgetProviderInfo(this).loadLabel(getPackageManager()) : Shorts.name(r.getShortcutInfo());
         } catch (Exception ignored) { }
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(widget ? L.t("Додати віджет?") : L.t("Додати ярлик на робочий стіл?"))
-                .setMessage(name)
-                .setPositiveButton(L.t("Додати"), (d, w) -> {
-                    say(widget ? widget(r) : shortcut(r));
+                .setMessage(name);
+        if (widget) b.setNeutralButton(L.t("На окремий екран віджетів"), (d, w) -> {
+            say(widget(r, false));
+            finish();
+        });
+        b.setPositiveButton(widget ? L.t("На робочий стіл") : L.t("Додати"), (d, w) -> {
+                    say(widget ? widget(r, true) : shortcut(r));
                     finish();
                 })
                 .setNegativeButton(L.t("Скасувати"), (d, w) -> finish())
@@ -66,13 +70,17 @@ public class PinActivity extends Activity {
     }
 
     @TargetApi(26)
-    private String widget(LauncherApps.PinItemRequest r) {
+    private String widget(LauncherApps.PinItemRequest r, boolean desk) {
         AppWidgetHost h = new AppWidgetHost(this, MainActivity.HOST_ID);
         int id = h.allocateAppWidgetId();
         try {
             Bundle o = new Bundle();
             o.putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
             if (r.accept(o)) {
+                if (desk) {
+                    Shorts.incomingWidget(this, id);
+                    return L.t("Віджет додано. Відкрийте робочий стіл, щоб побачити його.");
+                }
                 List<Integer> l = Store.widgets(this);
                 l.add(id);
                 Store.saveWidgets(this, l);

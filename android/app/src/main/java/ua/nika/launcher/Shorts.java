@@ -28,7 +28,7 @@ import java.util.Set;
 /** Ярлики інших програм (завдання Tasker, чати, сайти) і швидкі дії програм. */
 final class Shorts {
     private static final int SIZE = 192;
-    private static final String INCOMING = "incoming_shortcuts";
+    private static final String INCOMING = "incoming_shortcuts", INCOMING_W = "incoming_widgets";
 
     private Shorts() { }
 
@@ -59,7 +59,23 @@ final class Shorts {
 
     /** Записати значок; повертає його номер або "". */
     static String saveIcon(Context c, Drawable d) {
-        if (d == null) return "";
+        byte[] b = png(c, d);
+        String id = "i" + Store.newId();
+        return b != null && write(c, id, b) ? id : "";
+    }
+
+    private static boolean write(Context c, String id, byte[] b) {
+        try (FileOutputStream o = new FileOutputStream(iconFile(c, id))) {
+            o.write(b);
+            return true;
+        } catch (Exception e) {
+            Journal.add(c, "значок не збережено: " + e);
+            return false;
+        }
+    }
+
+    private static byte[] png(Context c, Drawable d) {
+        if (d == null) return null;
         try {
             Bitmap b = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
             Canvas cv = new Canvas(b);
@@ -69,14 +85,12 @@ final class Shorts {
             int nw = Math.round(w * k), nh = Math.round(h * k);
             d.setBounds((SIZE - nw) / 2, (SIZE - nh) / 2, (SIZE + nw) / 2, (SIZE + nh) / 2);
             d.draw(cv);
-            String id = "i" + Store.newId();
-            try (FileOutputStream o = new FileOutputStream(iconFile(c, id))) {
-                b.compress(Bitmap.CompressFormat.PNG, 100, o);
-            }
-            return id;
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.PNG, 100, o);
+            return o.toByteArray();
         } catch (Throwable e) {
             Journal.add(c, "значок не збережено: " + e);
-            return "";
+            return null;
         }
     }
 
@@ -172,17 +186,105 @@ final class Shorts {
         e.sp = s.getPackage();
         e.sid = s.getId();
         e.name = name(s);
+        e.icon = e.auto = saveIcon(c, picture(c, s));
+        e.ts = s.getLastChangedTimestamp();
+        return e;
+    }
+
+    private static Drawable picture(Context c, ShortcutInfo s) {
         Drawable d = null;
         try {
             d = apps(c).getShortcutIconDrawable(s, 480);
         } catch (Exception ignored) { }
         if (d == null) {
             try {
-                d = c.getPackageManager().getApplicationIcon(e.sp);
+                d = c.getPackageManager().getApplicationIcon(s.getPackage());
             } catch (Exception ignored) { }
         }
-        e.icon = saveIcon(c, d);
-        return e;
+        return d;
+    }
+
+    // ---------- Живі назви: програма змінила свій ярлик ----------
+
+    /** Усі ярлики програми, які нам дозволено бачити: номер -> ярлик. null — зараз невідомо. */
+    private static Map<String, ShortcutInfo> known(Context c, String pkg) {
+        try {
+            LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery().setPackage(pkg)
+                    .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED | LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC
+                            | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST);
+            List<ShortcutInfo> l = apps(c).getShortcuts(q, Process.myUserHandle());
+            if (l == null) return null;
+            Map<String, ShortcutInfo> m = new HashMap<>();
+            for (ShortcutInfo s : l) m.put(s.getId(), s);
+            return m;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Узяти від програм нові назви й значки ярликів. pkg — лише цієї програми, null — усіх. Своя назва людини (label) і свій
+     * значок не міняються. Повертає true, якщо щось змінилося.
+     */
+    static boolean sync(Context c, List<Store.Entry> l, String pkg, Map<String, Map<String, ShortcutInfo>> seen) {
+        boolean was = false;
+        for (Store.Entry e : l) {
+            if (sync(c, e.items, pkg, seen)) was = true;
+            if (e.second != null && sync(c, java.util.Collections.singletonList(e.second), pkg, seen)) was = true;
+            if (!e.shortcut || e.sid.isEmpty() || pkg != null && !pkg.equals(e.sp)) continue;
+            if (!seen.containsKey(e.sp)) seen.put(e.sp, known(c, e.sp));
+            Map<String, ShortcutInfo> m = seen.get(e.sp);
+            ShortcutInfo s = m == null ? null : m.get(e.sid);
+            if (s != null && sync(c, e, s)) was = true;
+        }
+        return was;
+    }
+
+    private static boolean sync(Context c, Store.Entry e, ShortcutInfo s) {
+        boolean was = false;
+        CharSequence n = s.getShortLabel();
+        if ((n == null || n.length() == 0) && (s.getLongLabel() == null || s.getLongLabel().length() == 0)) n = null;
+        else n = name(s);
+        if (n != null && !e.name.contentEquals(n)) {
+            e.name = n.toString();
+            was = true;
+        }
+        if (e.ts == s.getLastChangedTimestamp()) return was;
+        e.ts = s.getLastChangedTimestamp();
+        // До збірки 25 не записувалось, хто поставив значок. Збігається зі значком програми — отже, її.
+        if (!e.auto.isEmpty() && !e.auto.equals(e.icon)) return true;
+        byte[] now = png(c, picture(c, s));
+        if (now == null) return true;
+        boolean same = java.util.Arrays.equals(now, bytes(iconFile(c, e.icon)));
+        if (e.auto.isEmpty()) {
+            if (same) e.auto = e.icon;
+        } else if (!same && write(c, e.icon, now)) {
+            synchronized (Shorts.class) {
+                cache.remove(e.icon);
+            }
+        }
+        return true;
+    }
+
+    private static byte[] bytes(File f) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int n = 0, r;
+            while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+            return b;
+        } catch (Exception e) {
+            return new byte[0];
+        }
+    }
+
+    /** Чому ярлик зараз не працює: програма його вимкнула. null — працює або невідомо. */
+    static String off(Context c, Store.Entry e) {
+        if (e.sid.isEmpty()) return null;
+        Map<String, ShortcutInfo> m = known(c, e.sp);
+        ShortcutInfo s = m == null ? null : m.get(e.sid);
+        if (s == null || s.isEnabled()) return null;
+        CharSequence why = s.getDisabledMessage();
+        return why == null || why.length() == 0 ? L.t("Програма вимкнула цей ярлик") : why.toString();
     }
 
     static boolean launch(Context c, Store.Entry e) {
@@ -278,6 +380,20 @@ final class Shorts {
             for (int k = 0; k < a.length(); k++) out.add(Store.Entry.of(a.getJSONObject(k)));
         } catch (Exception ignored) { }
         Cfg.put(c, INCOMING, "[]");
+        return out;
+    }
+
+    /** Віджети, які програма попросила поставити на робочий стіл. */
+    static synchronized void incomingWidget(Context c, int id) {
+        Cfg.put(c, INCOMING_W, (Cfg.p(c).getString(INCOMING_W, "") + " " + id).trim());
+    }
+
+    static synchronized List<Integer> takeWidgets(Context c) {
+        List<Integer> out = new ArrayList<>();
+        String s = Cfg.p(c).getString(INCOMING_W, "");
+        if (s.isEmpty()) return out;
+        for (String x : s.split(" ")) out.add(Integer.parseInt(x));
+        Cfg.put(c, INCOMING_W, "");
         return out;
     }
 
