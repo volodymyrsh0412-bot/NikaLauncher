@@ -2282,17 +2282,21 @@ public class MainActivity extends Activity {
     // ---------- Збірка 25: програма змінила назву чи значок свого ярлика ----------
 
     private LauncherApps.Callback shortsWatch;
+    /** Разом з Нікою Телефон 17: програми змінилися, поки лаунчер був не на екрані. */
+    private boolean appsChanged = false;
 
     private void watchShortcuts() {
         shortsWatch = new LauncherApps.Callback() {
+            // Разом з Нікою Телефон 17: програма показала або сховала свій значок (наприклад, «Журнал дзвінків» Ніки Телефон),
+            // поки лаунчер був не на екрані. Список програм оновиться, щойно лаунчер повернеться.
             @Override
-            public void onPackageRemoved(String p, android.os.UserHandle u) { }
+            public void onPackageRemoved(String p, android.os.UserHandle u) { appsChanged = true; }
 
             @Override
-            public void onPackageAdded(String p, android.os.UserHandle u) { }
+            public void onPackageAdded(String p, android.os.UserHandle u) { appsChanged = true; }
 
             @Override
-            public void onPackageChanged(String p, android.os.UserHandle u) { }
+            public void onPackageChanged(String p, android.os.UserHandle u) { appsChanged = true; }
 
             @Override
             public void onPackagesAvailable(String[] p, android.os.UserHandle u, boolean r) { }
@@ -3524,6 +3528,7 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver packages = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
+            appsChanged = false;
             Apps.invalidate();
             broken.clear();
             if (mode == M_ALL || mode == M_HOME) refresh();
@@ -4228,6 +4233,8 @@ public class MainActivity extends Activity {
         pf.addAction(Intent.ACTION_PACKAGE_CHANGED);
         pf.addDataScheme("package");
         registerReceiver(packages, pf);
+        // Разом з Нікою Телефон 17: значок програми з'явився або зник, поки лаунчер був не на екрані.
+        if (appsChanged) packages.onReceive(this, new Intent(Intent.ACTION_PACKAGE_CHANGED));
         Announce.view = listView;
         Updater.resumeIfAllowed(this, this::say);
         if (mode == M_WIDGETS) updateInfo();
